@@ -13,9 +13,13 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lobby.css">
   <link rel="stylesheet" href="show.css">
+  <link rel="stylesheet" href="music.css">
 </head>
 <body>
   <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M8 17V5l12-2v12M8 9l12-2"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M4 5v14l11-7Z" fill="currentColor"/><path d="M19 5v14" stroke-width="3"/></symbol>
     <symbol id="i-guide" viewBox="0 0 24 24"><rect x="1.5" y="4.6" width="21" height="15" rx="3"/><path d="M5 9h.1M8.5 9h.1M12 9h.1M15.5 9h.1M19 9h.1M5 12h.1M8.5 12h.1M12 12h.1M15.5 12h.1M19 12h.1M8 15.3h8"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15.5 8a6 6 0 0 1 0 8M18.5 4.7a10 10 0 0 1 0 14.6"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
@@ -125,6 +129,7 @@
       <header>
         <button class="glass" id="toLobby"><svg><use href="#i-back"/></svg>返回大厅</button>
         <div class="tools">
+          <button class="glass" id="musicBtn" aria-haspopup="dialog"><svg><use href="#i-music"/></svg>选曲<span id="songName"></span></button>
           <button class="glass" id="helpBtn"><svg><use href="#i-guide"/></svg><span>操作指南</span></button>
           <button class="glass round" aria-label="切换音效" title="切换音效" id="soundBtn"><svg><use href="#i-sound"/></svg></button>
           <button class="glass round" aria-label="设置" title="设置" id="settingsBtn"><svg><use href="#i-gear"/></svg></button>
@@ -212,6 +217,23 @@
       </section>
     </div>
     <div id="loading"><b>RUSHLINE</b><small>正在准备赛道…</small></div>
+    <template id="radioPanel">
+      <section class="deck">
+        <div class="disc"><i></i><em>R</em></div>
+        <strong id="playingTitle"></strong><small id="playingArtist"></small>
+        <div class="playerKeys">
+          <button id="prevSong" aria-label="上一首"><svg><use href="#i-skip"/></svg></button>
+          <button id="toggleSong" aria-label="暂停音乐"><svg><use href="#i-pause"/></svg></button>
+          <button id="nextSong" aria-label="下一首"><svg><use href="#i-skip"/></svg></button>
+        </div>
+        <label class="mix"><svg><use href="#i-sound"/></svg><input type="range" min="0" max="100" step="1" id="musicVolume" aria-label="音乐音量"><output id="volumeText"></output></label>
+        <small id="songState" role="status"></small>
+      </section>
+      <section class="library">
+        <div class="modes" id="lists"><button id="songs">歌曲</button><button id="scores">原创配乐</button></div>
+        <div id="songList"></div>
+      </section>
+    </template>
   </main>
   <script src="vendor/three.min.js"></script>
   <script src="tracks.js"></script>
@@ -226,7 +248,10 @@
   <script src="showroom.js"></script>
   <script src="awardsky.js"></script>
   <script src="show.js"></script>
+  <script src="scores.js"></script>
+  <script src="music.js"></script>
   <script src="sound.js"></script>
+  <script src="radio.js"></script>
   <script src="lobby.js"></script>
   <script src="game.js"></script>
 </body>

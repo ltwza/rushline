@@ -4,7 +4,15 @@
 
 ![逐风竞速大厅](preview.png)
 
-双击 **逐风竞速.html**，用开启硬件加速的 Chrome 或 Edge 打开。这个文件包含赛道、车辆、音效和渲染库，复制它就能在另一台电脑上离线运行。也可打开 `index.html` 运行项目源码。
+双击 **逐风竞速.html**，用开启硬件加速的 Chrome 或 Edge 打开。赛道、车辆、音效和原创配乐均可离线使用，8 首录音按需联网加载。也可打开 `index.html` 运行项目源码。
+
+## 背景音乐
+
+在选关页右上角点击「选曲」。默认播放《Butter-Fly》，可以从 8 首歌曲与 3 首原创配乐中选一首循环，切换曲目或调节音量。浏览器会保存选择。首次打开若没有声音，点一下大厅即可。游戏音效和背景音乐可分别开关。
+
+在大厅、车库或选关页切换界面时音乐会连续播放。选手出场时从头播放，倒计时前淡出，看到 GO 时从头淡入。冲线后音乐淡出，颁奖界面保留完赛提示音。暂停比赛不会重置播放进度。
+
+如需携带全部音乐离线游玩，在项目根目录运行 `node build.cjs --embed-music`，生成的 **逐风竞速-音乐版.html** 可单独复制使用。浏览器可能会为不同的文件路径分别保存进度。
 
 ## 大厅与收藏
 
@@ -55,16 +63,17 @@
 
 ## 源码
 
-游戏使用 Three.js 0.160.0，许可见 [vendor/LICENSE](vendor/LICENSE)。车型、头盔车手和地形由程序建模，音效和配乐由 Web Audio 合成。地图缩略图来自游戏内场景。
+游戏使用 Three.js 0.160.0，许可见 [vendor/LICENSE](vendor/LICENSE)。车型、头盔车手和地形由程序建模，音效与原创配乐由 Web Audio 合成。地图缩略图来自游戏内场景。
 
 - `tracks.js` 定义曲线、海拔、跳台和加速带。
 - `race.js` 处理每秒 120 次的驾驶模拟、电脑对手和计时。
 - `world.js`、`scenery.js`、`vehicle.js` 和 `view.js` 负责场景、车辆和镜头。
 - `game.js`、`sound.js` 和 `style.css` 负责交互、声音和界面。
+- `radio.js` 与 `music.css` 负责选曲，`music.js` 处理播放与淡入淡出，`scores.js` 提供原创配乐，`music/` 存放歌曲录音。
 - `lobby.js`、`lobby.css`、`showroom.js` 负责大厅和模型预览，`collection.js` 定义物品、价格、属性与金币结算。
 - `pilots.js` 和 `companions.js` 创建车手与宠物模型。`art/collection.webp` 是从这些模型与赛车渲染的缩略图集。
 - `show.js` 和 `show.css` 负责出场运镜与颁奖展示，`awardsky.js` 绘制各赛道的颁奖远景。
 
-修改源码后，使用 Node.js 执行 `node tests/race.cjs`、`node tests/rivals.cjs` 和 `node tests/collection.cjs` 验证比赛、对手起步与难度、车辆性能和存档逻辑，执行 `node build.cjs` 重新生成单文件版。运行游戏无需 Node.js。
+修改源码后，使用 Node.js 执行 `node tests/race.cjs`、`node tests/rivals.cjs`、`node tests/collection.cjs` 和 `node tests/music.cjs` 验证比赛、对手、车辆、存档与音乐切换。执行 `node build.cjs` 重新生成标准单文件版。运行游戏无需 Node.js。
 
 大厅的[夜景背景](art/lobby.webp)由内置 ImageGen 生成，详见[背景生成记录](art/lobby-prompt.md)。

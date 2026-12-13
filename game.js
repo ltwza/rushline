@@ -8,7 +8,7 @@ function timeText(n) {
   return pad2(Math.floor(ms/60000))+':'+pad2(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0');
 }
 const difficulties={auto:'自动',normal:'标准',expert:'高手',master:'大师'};
-const prefs={track:0,solo:false,difficulty:'auto',sound:true,music:false,assist:true,far:false,steer:100,paint:0x00d8ec,records:{}};
+const prefs={track:0,solo:false,difficulty:'auto',sound:true,music:true,volume:65,assist:true,far:false,steer:100,paint:0x00d8ec,records:{}};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('rushline.1')));}catch(e){}
 if(!Object.keys(difficulties).includes(prefs.difficulty))prefs.difficulty='auto';
 const garage=Collection.garage(prefs.garage);
@@ -21,7 +21,7 @@ const save=()=>{
 };
 const audio=createRaceAudio();
 audio.setEnabled(prefs.sound);
-audio.setMusic(prefs.music);
+const radio=createRadio(audio.music,prefs);
 const view=initView();
 const show=new RaceShow(view);
 function initView(){
@@ -37,6 +37,14 @@ let countdown=0,startAt=-1,toast=0,accumulator=0;
 const keyState=new Set(),controls={};
 const recordKey=()=>track.id+(prefs.solo?'-solo':'-race');
 const tap=()=>{audio.unlock();audio.event('click');};
+// Complete the fade before displaying the first countdown number or results.
+let whenQuiet;
+function silenceThen(scene,callback){
+  audio.music.enter(scene);
+  if(!audio.music.fading)return callback();
+  mode='fade';
+  whenQuiet=callback;
+}
 
 function makeMap(canvas,t,racing){
   const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
@@ -130,6 +138,7 @@ function hidePanel(){
 }
 function menu(){
   mode='menu';race=null;clearInput();hidePanel();view.reset();
+  audio.music.enter(mode);
   if(view.track!==track)view.setTrack(track);
   $('lobby').hidden=$('terrace').hidden=true;
   $('hud').hidden=true;$('menu').hidden=false;
@@ -146,25 +155,31 @@ function start(replay=false){
   show.prepare(race,garage);
   if(replay)return startCountdown();
   mode='intro';
+  audio.music.enter(mode);
   show.open();
   last=performance.now();
 }
 function startCountdown(){
   show.endIntro();
   clearInput();
-  mode='countdown';countdown=3;startAt=-1;accumulator=0;toast=0;
+  countdown=3;startAt=-1;accumulator=0;toast=0;
   $('notice').textContent='';$('spray').textContent='';
   $('menu').hidden=true;$('hud').hidden=false;$('hints').hidden=false;
   $('rankLabel').textContent=prefs.solo?'单人计时':'排名';
   $('place').hidden=prefs.solo;
   $('outOf').textContent=prefs.solo?'':'/ 6';
-  $('centerText').textContent='3';audio.event('tick');
-  last=performance.now();
+  $('centerText').textContent='';
   view.race(0,race,prefs.far,countdown);
   updateHUD(0);
+  silenceThen('countdown',()=>{
+    mode='countdown';last=performance.now();
+    $('centerText').textContent='3';audio.event('tick');
+    if(document.hidden)pause();
+  });
 }
 function panel(kind,title,html,closable=true){
   dialog=kind;
+  $('overlay').dataset.dialog=kind;
   $('panelTitle').textContent=title;
   $('content').innerHTML=html;
   $('close').hidden=!closable;
@@ -177,6 +192,7 @@ const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
 function pause(){
   if(!['drive','countdown'].includes(mode))return;
   clearInput();beforePause=mode;mode='paused';
+  audio.music.enter(mode);
   audio.update(.01,0,0,0,false);
   pausePanel();
 }
@@ -190,19 +206,30 @@ function pausePanel(){
   $('options').onclick=settings;
 }
 function resume(){
-  tap();hidePanel();mode=beforePause;
-  last=performance.now();accumulator=0;
+  tap();hidePanel();
+  function restore(){
+    mode=beforePause;
+    audio.music.enter(mode);
+    last=performance.now();accumulator=0;
+    if(document.hidden)pause();
+  }
+  if(beforePause==='countdown')silenceThen('countdown',restore);
+  else restore();
 }
 function finish(){
-  mode='finished';clearInput();
+  clearInput();
   audio.update(.01,0,0,0,false);
   const key=recordKey(),pb=prefs.records[key],best=pb==null||race.time<pb;
   if(best)prefs.records[key]=race.time;
   const coins=Collection.reward(garage,race,best);
   save();
-  $('hud').hidden=true;
-  show.finish(race,coins,best,prefs.records[key]);
-  last=performance.now();
+  $('centerText').textContent='完赛';
+  silenceThen('finished',()=>{
+    mode='finished';
+    $('hud').hidden=true;
+    show.finish(race,coins,best,prefs.records[key]);
+    last=performance.now();
+  });
 }
 $('skipShow').onclick=()=>{if(mode==='intro')startCountdown();};
 $('finishHome').onclick=()=>{tap();show.clear();hall.home();};
@@ -238,7 +265,7 @@ function soundIcon(){
 }
 function settings(){
   tap();
-  const list=[['sound','音效总开关'],['music','比赛音乐'],['assist','辅助回正'],['far','远距追车镜头']];
+  const list=[['sound','游戏音效'],['music','背景音乐'],['assist','辅助回正'],['far','远距追车镜头']];
   const paints=[...new Set([Collection.catalog.cars[garage.gear.cars].paint,0x00d8ec,0xfe4f56,0xffae12,0x956aff,0x6ff749])];
   panel('settings','游戏设置',
     '<div class="difficultyRow"><span id="difficultyLabel">对手难度</span>'+
@@ -262,7 +289,8 @@ function settings(){
   document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.toggle;
     prefs[k]=!prefs[k];
-    audio.setEnabled(prefs.sound);audio.setMusic(prefs.music);tap();soundIcon();save();
+    if(k==='music'&&prefs.music&&!prefs.volume)prefs.volume=65;
+    audio.setEnabled(prefs.sound);radio.sync();tap();soundIcon();save();
     b.setAttribute('aria-pressed',String(prefs[k]));b.textContent=prefs[k]?'开启':'关闭';
   });
   document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{
@@ -302,7 +330,7 @@ document.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(mode==='finished')return;
+  if(mode==='finished'||mode==='fade')return;
   if(code==='Escape'||code==='KeyP'){
     if(code==='KeyP'&&e.target.tagName==='INPUT')return;
     if(!e.repeat){
@@ -327,7 +355,10 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if(bindings[e.code])input(e.code,false);});
 window.addEventListener('blur',()=>{clearInput();pause();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+document.addEventListener('visibilitychange',()=>{
+  audio.music.hide(document.hidden);
+  if(document.hidden)pause();
+});
 document.querySelectorAll('[data-key]').forEach(b=>{
   const k=b.dataset.key;
   b.addEventListener('pointerdown',e=>{
@@ -372,6 +403,7 @@ function tick(dt){
     countdown-=dt;
     if(countdown<=0){
       mode='drive';$('centerText').textContent='GO!';
+      audio.music.enter(mode);
       audio.event('go');
       if(startAt>=0&&startAt<=.2&&controls.gas)race.launch();
     }else if(prev!==Math.ceil(countdown)){
@@ -386,7 +418,11 @@ function tick(dt){
 let last=performance.now();
 function frame(now){
   let dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
-  if(mode==='lobby'){
+  if(mode==='fade'){
+    if(!audio.music.fading){
+      const done=whenQuiet;whenQuiet=null;done();
+    }
+  }else if(mode==='lobby'){
     view.time+=dt;hall.draw(view.time,dt);
   }else if(mode==='menu'){
     view.time+=dt;view.menu(dt);
@@ -402,7 +438,7 @@ function frame(now){
     while(accumulator>=1/120){
       accumulator-=1/120;tick(1/120);
     }
-    if(mode!=='finished'){
+    if(mode!=='finished'&&mode!=='fade'){
       view.race(dt,race,prefs.far,countdown);
       updateHUD(dt);
       const p=race.p;
@@ -415,5 +451,10 @@ soundIcon();
 const hall=createHall(view,garage);
 select(prefs.track);
 hall.home();
+// Browsers may leave the context suspended until a real tap or key press.
+audio.unlock(false);
+for(const event of ['pointerdown','touchend','keydown']){
+  document.addEventListener(event,()=>audio.unlock(),{once:true,capture:true,passive:true});
+}
 $('loading').hidden=true;
 requestAnimationFrame(frame);

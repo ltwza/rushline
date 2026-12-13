@@ -1,0 +1,63 @@
+#musicBtn svg{color:var(--aqua)}
+#musicBtn.on{border-color:#7affef91}
+#songName{display:block;border-left:1px solid #9ac7e663;padding-left:.85em;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bdeaff;font-size:.94em}
+#overlay[data-dialog=music] .panel{width:min(795px,91vw);padding:clamp(15px,3vh,32px);background:linear-gradient(130deg,#11346dfc,#0b1b37fa 75%);font-size:clamp(13px,min(1.5vw,2.13vh),17px)}
+#overlay[data-dialog=music] .panelHead{margin-bottom:1em}
+#overlay[data-dialog=music] #content{display:grid;grid-template-columns:39% minmax(0,1fr);gap:1.6em}
+.deck,.library,.deck .disc,.playerKeys,.mix,#songList button{display:flex;align-items:center}
+.deck,.library{min-width:0;flex-direction:column}
+.library{align-items:stretch;gap:.62em}
+.deck{background:radial-gradient(ellipse at 50% 28%,#1174bd70,transparent 68%);justify-content:center;gap:.45em;text-align:center}
+.disc{width:min(12.7em,25vh,20vw);aspect-ratio:1;justify-content:center;border-radius:50%;margin-bottom:.8em;position:relative;isolation:isolate;border:1px solid #6aebff;box-shadow:0 0 1.9em #23c4ff3b,0 .65em 1.5em #020f348c}
+.disc i{position:absolute;inset:1.5%;border-radius:50%;background:repeating-radial-gradient(circle,#01143133 0 1px,transparent 1.6px 3px),conic-gradient(from 30deg,#0b1c42,#2a668e 16%,#091638 30%,#0d1c38 51%,#6487b1 68%,#09244b 80%,#0b1c42);animation:recordSpin 6.4s linear infinite paused}
+.spinning .disc i{animation-play-state:running}
+.disc em{display:grid;place-items:center;width:43%;aspect-ratio:1;border-radius:50%;isolation:isolate;background:linear-gradient(135deg,#32fbe3,#238aff);box-shadow:0 0 0 4px #07162c,0 0 0 5px #6de4ff77;color:white;font:italic 1000 min(4em,7.1vh) var(--digits);text-shadow:.04em .04em #0562ce}
+@keyframes recordSpin{to{transform:rotate(360deg)}}
+#playingTitle{font-size:1.35em;font-weight:900;line-height:1.3}
+#playingArtist,#songState,#songList small{color:#a4c9ee}
+.playerKeys{gap:1.15em;margin:.6em 0}
+.playerKeys button{display:grid;place-items:center;width:2.72em;height:2.72em;background:#4473ab48;border:1px solid #8fc9ff52;border-radius:50%}
+#toggleSong{font-size:1.18em;background:linear-gradient(135deg,#fff781,#ffb926);color:#061e43;box-shadow:0 .22em .6em #0d1a3d88}
+#prevSong svg{transform:rotate(180deg)}
+.mix{gap:.5em;justify-content:center;width:100%}
+.mix input{accent-color:var(--aqua);width:56%;touch-action:none}
+.mix output{width:3em;font:700 .94em var(--digits);color:var(--aqua)}
+#songState{font-size:.86em;min-height:1.6em;line-height:1.6}
+#lists{font-size:1em;width:100%}
+#songList{height:min(30em,64vh);overflow:auto;position:relative;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#4886af transparent}
+#songList button{width:100%;text-align:left;padding:.38em .72em;gap:.86em;min-height:3.52em;border-radius:.44em;border:1px solid transparent}
+#songList em{font:italic 800 1.08em var(--digits);color:#8eb3da}
+#songList strong,#songList small{display:block}
+#songList strong{font-weight:800}
+#songList small{font-size:.8em;margin-top:.12em}
+#songList svg{margin-left:auto;font-size:.78em;opacity:.6}
+#songList button:hover{background:#ffffff0e}
+#songList button[aria-pressed=true]{color:#50ffff;border-color:#60edff82;background:linear-gradient(115deg,#00c6d037,#14668b42)}
+#songList button[aria-pressed=true] em,#songList button[aria-pressed=true] svg{color:var(--aqua);opacity:1}
+@media(max-width:750px),(max-height:450px){
+  #songName{display:none}
+}
+@media(max-height:480px){
+  #overlay[data-dialog=music] .panel{padding:12px 18px;max-height:95%}
+  #overlay[data-dialog=music] .panelHead{margin-bottom:.46em}
+  #songList{height:calc(95vh - 9.1em)}
+  .disc{width:21vh;margin-bottom:.16em}
+  .deck{gap:.2em}
+  .playerKeys{margin:.26em 0}
+  #playingTitle{font-size:1.16em}
+}
+@media(max-width:550px) and (orientation:portrait){
+  #overlay[data-dialog=music] #content{grid-template-columns:1fr;gap:.65em}
+  #overlay[data-dialog=music] .panel{width:94vw}
+  .deck{display:grid;grid-template-columns:6.4em 1fr;gap:.22em .5em}
+  .disc{width:6.1em;grid-row:1/4;margin:0}
+  .disc em{font-size:1.8em}
+  #playingTitle{font-size:1.15em}
+  .playerKeys{justify-content:center;margin:.25em 0}
+  .mix,#songState{grid-column:1/-1}
+  #songList{height:min(43vh,30em)}
+}
+@media(max-width:380px){
+  #toLobby,#musicBtn{font-size:11px;padding:0 .66em}
+}
+@media(prefers-reduced-motion:reduce){.spinning .disc i{animation:none}}

@@ -1,10 +1,11 @@
-// The whole mix is synthesized locally. No network or audio assets are needed.
+// Effects and the music player use one audio clock and a common limiter.
 window.createRaceAudio = function () {
     'use strict';
 
-    let ctx, master, motors, music, noiseBuffer, engine, whine, exhaust, wind, skid, squeal;
-    let enabled = true, musicEnabled = false, racing = false;
-    let gear = 0, rev = 30, lastSpeed = 0, throttle = 0, beat = 0, nextBeat = 0;
+    const music = createMusicPlayer();
+    let ctx, master, motors, noiseBuffer, engine, whine, exhaust, wind, skid, squeal;
+    let enabled = true, racing = false;
+    let gear = 0, rev = 30, lastSpeed = 0, throttle = 0;
     const shifts = [0, 13, 25, 38, 52, 67, 85];
     const lastPlayed = Object.create(null);
     const clamp = x => Math.max(0, Math.min(1, x));
@@ -42,11 +43,12 @@ window.createRaceAudio = function () {
         compressor.connect(ctx.destination);
         master = gain(compressor, enabled ? 0.78 : 0);
         motors = gain(master);
-        music = gain(master);
 
         noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1;
+
+        music.connect(ctx, compressor, noiseBuffer);
 
         // A low firing pulse plus a quieter, slightly detuned transmission whine.
         const spectrum = new Float32Array([0, 0.62, 1, 0.34, 0.56, 0.12, 0.21, 0.14, 0.22, 0.07, 0.09]);
@@ -67,24 +69,19 @@ window.createRaceAudio = function () {
         for (const layer of [exhaust, wind, skid, squeal]) layer.source.start();
     }
 
-    function unlock() {
+    function unlock(gesture=true) {
         const Context = window.AudioContext || window.webkitAudioContext;
         if (!Context) return;
         if (!ctx) {
             try { ctx = new Context(); } catch (_) { return; }
             build();
         }
-        if (ctx.state !== 'running') ctx.resume().catch(() => {});
+        if (gesture && ctx.state !== 'running') ctx.resume().catch(() => {});
     }
 
     function setEnabled(on) {
         enabled = !!on;
         if (ctx) ease(master.gain, enabled ? 0.78 : 0, 0.012);
-    }
-
-    function setMusic(on) {
-        musicEnabled = !!on;
-        if (ctx) ease(music.gain, racing && musicEnabled ? 1 : 0);
     }
 
     function envelope(param, start, amplitude, duration, attack) {
@@ -164,50 +161,18 @@ window.createRaceAudio = function () {
         }
     }
 
-    // Eight bars in F-sharp minor. Schedule to the audio clock, even at low frame rates.
-    const roots = [42, 38, 45, 40, 42, 38, 45, 40];
-    const melody = [
-        73, 0, 76, 78, 0, 73, 69, 0,  69, 0, 73, 0, 74, 0, 73, 69,
-        76, 0, 0, 73, 0, 69, 71, 73,  71, 0, 68, 0, 0, 71, 73, 76,
-        78, 0, 81, 0, 80, 78, 76, 0,  74, 0, 69, 73, 0, 74, 78, 0,
-        76, 0, 73, 0, 0, 69, 71, 73,  71, 0, 0, 76, 0, 71, 68, 0
-    ];
-    function scheduleMusic(now) {
-        if (nextBeat < now) nextBeat = now;
-        while (nextBeat < now + 0.18) {
-            const t = nextBeat, i = beat % 8;
-            const root = roots[beat >> 3];
-            if (i % 2 === 0) tone(t, 144, 42, 0.23, 0.145, 'sine', music);
-            if (i % 4 === 2) rush(t, 2600, 780, 0.19, 0.17, music);
-            if (i % 2 === 1) rush(t, 8500, 6500, 0.081, 0.077, music);
-            if (i === 0 || i === 3 || i === 4 || i === 6) {
-                const bass = hz(root + (i === 3 ? 12 : i === 6 ? 7 : 0));
-                tone(t, bass, bass, 0.41, 0.123, 'triangle', music);
-            }
-            if (melody[beat]) {
-                const f = hz(melody[beat]);
-                tone(t, f, f, 0.56, 0.092, 'triangle', music);
-                tone(t + 0.31, f / 2, f / 2, 0.41, 0.032, 'sine', music);
-            }
-            nextBeat += 30 / 144;
-            beat = (beat + 1) % melody.length;
-        }
-    }
-
     function update(dt, speedMps, driftAbs, boost, active) {
         if (!ctx) return;
         if (racing !== !!active) {
             racing = !!active;
             ease(motors.gain, racing ? 1 : 0, 0.022);
-            ease(music.gain, racing && musicEnabled ? 1 : 0);
             if (!racing) {
-                gear = beat = nextBeat = lastSpeed = throttle = 0;
+                gear = lastSpeed = throttle = 0;
                 rev = 30;
             }
         }
         if (!racing || !enabled) return;
         const t = ctx.currentTime;
-        if (musicEnabled) scheduleMusic(t);
         const speed = Math.abs(speedMps);
         const pace = clamp(speed / 75);
         const slip = clamp(driftAbs) * clamp(speed / 10);
@@ -233,5 +198,5 @@ window.createRaceAudio = function () {
         ease(squeal.level, slip * 0.46);
     }
 
-    return { unlock, setEnabled, setMusic, event, update };
+    return { unlock, setEnabled, music, event, update };
 };

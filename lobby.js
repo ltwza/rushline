@@ -38,6 +38,7 @@ window.createHall=function(view,g){
   }
   function home(){
     mode='lobby';race=null;clearInput();hidePanel();view.reset();
+    audio.music.enter(mode);
     $('lobby').hidden=$('terrace').hidden=$('hallHome').hidden=$('profile').hidden=false;
     $('menu').hidden=$('hud').hidden=$('shop').hidden=$('shopBack').hidden=true;
     $('lobby').classList.remove('shopping');
