@@ -23,6 +23,7 @@ const audio=createRaceAudio();
 audio.setEnabled(prefs.sound);
 audio.setMusic(prefs.music);
 const view=initView();
+const show=new RaceShow(view);
 function initView(){
   try{return new RaceView($('scene'),$('fx'),carPaint(),garage.gear.cars,garage.gear.pilots);}
   catch(e){
@@ -134,12 +135,23 @@ function menu(){
   $('hud').hidden=true;$('menu').hidden=false;
   setSolo(prefs.solo);view.menu(0);
 }
-function start(){
+function start(replay=false){
   tap();clearInput();hidePanel();
+  show.clear();
   race=new Race(track,prefs.solo,emit,Collection.catalog.cars[garage.gear.cars].stats,{
     mode:prefs.difficulty,best:prefs.records[track.id+'-race'],stats:garage.stats
   });
   view.reset();
+  $('hud').hidden=$('menu').hidden=true;
+  show.prepare(race,garage);
+  if(replay)return startCountdown();
+  mode='intro';
+  show.open();
+  last=performance.now();
+}
+function startCountdown(){
+  show.endIntro();
+  clearInput();
   mode='countdown';countdown=3;startAt=-1;accumulator=0;toast=0;
   $('notice').textContent='';$('spray').textContent='';
   $('menu').hidden=true;$('hud').hidden=false;$('hints').hidden=false;
@@ -148,6 +160,7 @@ function start(){
   $('outOf').textContent=prefs.solo?'':'/ 6';
   $('centerText').textContent='3';audio.event('tick');
   last=performance.now();
+  view.race(0,race,prefs.far,countdown);
   updateHUD(0);
 }
 function panel(kind,title,html,closable=true){
@@ -171,7 +184,7 @@ function pausePanel(){
   panel('pause','比赛暂停',row(track.name,'第 '+race.lap+' 圈 · '+timeText(race.time))+primary('resume','继续比赛')+secondary('retry','重新开始')+secondary('guide','操作指南')+secondary('options','游戏设置')+secondary('toMenu','返回选关')+secondary('pauseHome','返回大厅'));
   $('pauseHome').onclick=()=>{tap();hall.home();};
   $('resume').onclick=resume;
-  $('retry').onclick=start;
+  $('retry').onclick=()=>start(true);
   $('toMenu').onclick=()=>{tap();menu();};
   $('guide').onclick=help;
   $('options').onclick=settings;
@@ -187,17 +200,15 @@ function finish(){
   if(best)prefs.records[key]=race.time;
   const coins=Collection.reward(garage,race,best);
   save();
-  const result=prefs.solo?'计时完成':'第 '+race.rank+' 名　/　6';
-  panel('finish',track.name+' · 完赛',
-    '<div class="result">'+result+'<strong>'+timeText(race.time)+'</strong><b>'+(best?'刷新个人最佳':'个人最佳 '+timeText(pb))+'</b></div>'+
-    race.splits.map((t,i)=>row('第 '+(i+1)+' 圈',timeText(t-(race.splits[i-1]||0)))).join('')+
-    '<div class="prize"><i class="coin"></i>完赛奖励 +'+coins+' 金币</div>'+
-    primary('next',track.id===4?'回到首关':'下一关')+secondary('retry','再来一局')+secondary('toMenu','返回选关')+secondary('finishHome','返回大厅'),false);
-  $('finishHome').onclick=()=>{tap();hall.home();};
-  $('next').onclick=()=>{select(track.id+1);start();};
-  $('retry').onclick=start;
-  $('toMenu').onclick=()=>{tap();menu();};
+  $('hud').hidden=true;
+  show.finish(race,coins,best,prefs.records[key]);
+  last=performance.now();
 }
+$('skipShow').onclick=()=>{if(mode==='intro')startCountdown();};
+$('finishHome').onclick=()=>{tap();show.clear();hall.home();};
+$('next').onclick=()=>{show.clear();select(track.id+1);start();};
+$('again').onclick=()=>start(true);
+$('chooseTrack').onclick=()=>{tap();show.clear();menu();};
 function help(){
   tap();
   if(touchScreen.matches){
@@ -257,11 +268,10 @@ function settings(){
   document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{
     tap();garage.paints[garage.gear.cars]=Number(b.dataset.paint);hall.sync();
     document.querySelectorAll('[data-paint]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
-    if(mode==='paused')view.race(0,race,prefs.far);
+    if(mode==='paused')view.race(0,race,prefs.far,countdown);
   });
 }
 function closePanel(){
-  if(dialog==='finish')return;
   if(dialog==='pause')return resume();
   tap();
   if(mode==='paused')pausePanel();else hidePanel();
@@ -285,6 +295,14 @@ function input(code,down,action=bindings[code]){
 document.addEventListener('keydown',e=>{
   const code=e.code;
   if(e.altKey||e.metaKey)return;
+  if(mode==='intro'){
+    if(['Escape','Space','Enter'].includes(code)){
+      e.preventDefault();
+      if(!e.repeat)startCountdown();
+    }
+    return;
+  }
+  if(mode==='finished')return;
   if(code==='Escape'||code==='KeyP'){
     if(code==='KeyP'&&e.target.tagName==='INPUT')return;
     if(!e.repeat){
@@ -320,7 +338,7 @@ document.querySelectorAll('[data-key]').forEach(b=>{
 });
 $('solo').onclick=()=>{tap();setSolo(true);};
 $('versus').onclick=()=>{tap();setSolo(false);};
-$('start').onclick=start;
+$('start').onclick=()=>start();
 $('helpBtn').onclick=help;
 $('soundBtn').onclick=()=>{prefs.sound=!prefs.sound;audio.setEnabled(prefs.sound);tap();soundIcon();save();};
 $('settingsBtn').onclick=settings;
@@ -330,7 +348,7 @@ $('pauseBtn').onclick=pause;
 $('toLobby').onclick=()=>{tap();hall.home();};
 window.addEventListener('resize',()=>{
   view.resize();
-  if(mode==='paused'||mode==='finished')view.race(0,race,prefs.far);
+  if(mode==='paused')view.race(0,race,prefs.far,countdown);
 });
 function updateHUD(dt){
   const p=race.p,speed=Math.round(Math.abs(p.speed)*3.6);
@@ -372,15 +390,24 @@ function frame(now){
     view.time+=dt;hall.draw(view.time,dt);
   }else if(mode==='menu'){
     view.time+=dt;view.menu(dt);
+  }else if(mode==='intro'){
+    if(!document.hidden){
+      view.time+=dt;
+      if(show.intro(dt))startCountdown();
+    }
+  }else if(mode==='finished'){
+    show.awards(dt);
   }else if(mode==='drive'||mode==='countdown'){
     view.time+=dt;accumulator+=dt;
     while(accumulator>=1/120){
       accumulator-=1/120;tick(1/120);
     }
-    view.race(dt,race,prefs.far);
-    updateHUD(dt);
-    const p=race.p;
-    audio.update(dt,p.speed,Math.abs(p.slip)/.65,p.boost>0?1:(p.mini||p.pad?.65:0),mode==='drive');
+    if(mode!=='finished'){
+      view.race(dt,race,prefs.far,countdown);
+      updateHUD(dt);
+      const p=race.p;
+      audio.update(dt,p.speed,Math.abs(p.slip)/.65,p.boost>0?1:(p.mini||p.pad?.65:0),mode==='drive');
+    }
   }
   requestAnimationFrame(frame);
 }

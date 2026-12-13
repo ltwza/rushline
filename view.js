@@ -6,6 +6,7 @@
   function disposeTree(root) {
     const materials=new Set();
     root.traverse(o=>{
+      if(o.isInstancedMesh)o.dispose();
       o.geometry?.dispose();
       if(o.material)materials.add(o.material);
     });
@@ -15,6 +16,18 @@
   const offset=(obj,r,lane,h)=>obj.position.set(r.x+r.rx*lane,r.y+h,r.z+r.rz*lane);
   const burst=b=>b.boost>0?1:b.pad>0?.77:b.mini>0?.62:0;
   const colors=[0x00d8ec,0xff3f5a,0xffb620,0xb45cff,0x57ec77,0x3367ff];
+  const drivers=[0,0,4,3,1,2];
+
+  function raceKart(color,i,variant,driver){
+    const kart=makeKart(T,color,i,variant,driver);
+    if(driver>0){
+      const head=makePilotHead(T,driver);
+      head.rotation.y=Math.PI;
+      kart.userData.driverMount.add(head);
+      kart.userData.pilotHead=head;
+    }
+    return kart;
+  }
 
   class TyreFx {
     constructor(scene) {
@@ -86,7 +99,7 @@
       this.fx=fx;
       this.ctx=fx.getContext('2d');
       this.time=0;
-      this.models=colors.map((hex,i)=>i?makeKart(T,hex,i,i):null);
+      this.models=colors.map((hex,i)=>i?raceKart(hex,i,i,drivers[i]):null);
       this.setEquipment(paint,variant,driver);
       this.resize();
     }
@@ -101,16 +114,16 @@
       const code=[paint,variant,driver].join('-');
       if(this.equipment===code)return;
       this.equipment=code;
-      this.variant=variant; this.driver=driver;
+      this.variant=variant; this.driver=driver;this.paint=paint;
       if(this.models[0])disposeTree(this.models[0]);
-      const kart=this.models[0]=makeKart(T,paint,0,variant,driver);
-      if(driver>0){
-        const head=makePilotHead(T,driver);
-        head.rotation.y=Math.PI;
-        kart.userData.driverMount.add(head);
-        kart.userData.pilotHead=head;
-      }
+      const kart=this.models[0]=raceKart(paint,0,variant,driver);
       if(this.scene)this.scene.add(kart);
+    }
+    entrants(race,garage) {
+      return race.cars.map(({i,name})=>({
+        i,name:i?name:garage.name,car:i||this.variant,paint:i?colors[i]:this.paint,
+        pilot:i?drivers[i]:this.driver,pet:i?[0,1,0,3,1,2][i]:garage.gear.pets
+      }));
     }
     setTrack(track) {
       if(this.scene) {
@@ -150,7 +163,7 @@
       hero.userData.pilotHead?.userData.update?.(this.time);
       this.render(null);
     }
-    race(dt,race,far) {
+    race(dt,race,far,countdown=0) {
       const track=this.track,p=race.p,cam=this.camera;
       const r=track.at(p.s), next=track.at(p.s+14);
       this.models.forEach((model,i)=>{
@@ -180,6 +193,14 @@
       cam.position.set(center.x-Math.sin(dir)*back,center.y+h-r.slope*back-.48*p.lift+Math.sin(this.time*77)*this.shake*.13,center.z+Math.cos(dir)*back);
       const pitch=-(far?.247:.197)+Math.atan(lerp(r.slope,next.slope,.38));
       cam.rotation.set(pitch,-dir,p.steer*.018+p.slip*.047,'YXZ');
+      // Drop from a wide shot of the grid to the normal chase camera
+      // before the last countdown beat. Clock and throttle remain untouched.
+      if(countdown>1.35){
+        const x=Math.min(1,(countdown-1.35)/1.65),pan=x*x*(3-2*x);
+        cam.position.x+=pan*(race.cars.length===1?2.5:5.6);
+        cam.position.y+=pan*6.8;cam.position.z+=pan*4.3;
+        cam.rotation.set(pitch-.27*pan,-dir+.14*pan,-.035*pan,'YXZ');
+      }
       this.fov=lerp(this.fov,55+v*6+boost*7,1-Math.exp(-dt*7));
       cam.fov=this.fov;
       this.render(race);

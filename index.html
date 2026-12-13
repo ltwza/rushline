@@ -12,6 +12,7 @@
   <title>逐风竞速 · RUSHLINE</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lobby.css">
+  <link rel="stylesheet" href="show.css">
 </head>
 <body>
   <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -177,6 +178,33 @@
         <div><button data-key="reset">复位</button><button data-key="nitro">氮气</button><button data-key="spray">小喷</button><button data-key="drift">漂移</button><button data-key="gas">油门</button></div>
       </section>
     </div>
+    <section id="parade" hidden aria-label="选手亮相">
+      <div class="trackStamp"><svg><use href="#i-flag"/></svg><div><small id="paradeTrackEn"></small><b id="paradeTrack"></b></div></div>
+      <button id="skipShow" class="glass" aria-label="跳过出场展示">跳过 <svg><use href="#i-next"/></svg></button>
+      <div class="competitor">
+        <div class="driverTitle"><em id="paradeNumber"></em><strong id="paradeName"></strong><small id="yourCar">你</small></div>
+        <div class="gearList"><svg><use href="#i-race"/></svg><span id="paradeCar"></span><i></i><span id="paradePilot"></span><i></i><span id="paradePet"></span></div>
+      </div>
+      <div id="showOrder"></div>
+      <div class="curtain"></div>
+    </section>
+    <section id="ceremony" hidden aria-label="完赛颁奖">
+      <div class="trackStamp"><svg><use href="#i-cup"/></svg><div><small id="awardTrackEn"></small><b id="awardTrack"></b></div></div>
+      <aside id="report">
+        <div class="reportHead">
+          <div id="placeResult"></div>
+          <div class="finalTime"><small id="totalLabel">完赛用时</small><strong id="totalTime"></strong></div>
+        </div>
+        <div class="reportContent">
+          <div class="bestLine"><span>个人最佳</span><b id="recordTime"></b><em id="newBest">新纪录</em></div>
+          <div id="orderList"></div>
+          <div id="lapTimes"></div>
+          <div class="payout"><span>完赛奖励</span><strong><i class="coin"></i> <b id="earnings"></b></strong></div>
+          <div class="raceActions"><button id="again">再来一局</button><button class="primary" id="next"><span id="nextTrack"></span><svg><use href="#i-next"/></svg></button></div>
+          <div class="raceLinks"><button id="finishHome"><svg><use href="#i-back"/></svg>返回大厅</button><button id="chooseTrack"><svg><use href="#i-track"/></svg>重新选关</button></div>
+        </div>
+      </aside>
+    </section>
     <div id="overlay" hidden>
       <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
         <div class="panelHead"><h2 id="panelTitle"></h2><button id="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
@@ -196,6 +224,8 @@
   <script src="world.js"></script>
   <script src="view.js"></script>
   <script src="showroom.js"></script>
+  <script src="awardsky.js"></script>
+  <script src="show.js"></script>
   <script src="sound.js"></script>
   <script src="lobby.js"></script>
   <script src="game.js"></script>

@@ -269,11 +269,11 @@
       // Only the trailing car initiates a pass. Commit to the same side
       // until clear, including when the two cars are alongside each other.
       let other=this.cars[b.passing];
-      if(other && (other.s-b.s < -6 || other.s-b.s > 26))other=undefined;
+      if(other && (other.finishTime || other.s-b.s < -6 || other.s-b.s > 26))other=undefined;
       let nearest=other?other.s-b.s-4:18;
       for(const c of this.cars){
         const gap=c.s-b.s;
-        if(c.passing===b.i || gap<=0 || gap>=nearest || Math.abs(c.lane-b.lane)>3.4)continue;
+        if(c.finishTime || c.passing===b.i || gap<=0 || gap>=nearest || Math.abs(c.lane-b.lane)>3.4)continue;
         other=c;nearest=gap;
       }
       if(other!==this.cars[b.passing]){
@@ -319,10 +319,20 @@
       b.velocity=t.at(b.s).yaw+heading;
       b.yaw=b.velocity+b.slip;
     }
-    step(dt,keys,assist,sensitivity=1) {
-      if(this.finished) return;
+    // Run the remaining drivers to the line offscreen. Freeze the player's
+    // result, splits and rewards even if they crossed before everyone else.
+    standings() {
+      if(!this.finished)return [];
+      const run=Object.create(this);
+      run.cars=this.cars.map(b=>({...b,padUsed:b.padUsed.slice()}));
+      run.p=run.cars[0];
+      while(run.cars.some(b=>!b.finishTime))run.advance(1/120);
+      return run.cars.sort((a,b)=>a.finishTime-b.finishTime || b.s-a.s);
+    }
+    advance(dt,keys,assist,sensitivity) {
       this.time+=dt;
       for(const b of this.cars) {
+        if(this.finished && b.finishTime)continue;
         const from=b.s;
         b.boost=Math.max(0,b.boost-dt);
         b.mini=Math.max(0,b.mini-dt);
@@ -343,6 +353,10 @@
         this.jump(b,from,dt);
         if(b.s>=this.finishLine && !b.finishTime) b.finishTime=this.time;
       }
+    }
+    step(dt,keys,assist,sensitivity=1) {
+      if(this.finished) return;
+      this.advance(dt,keys,assist,sensitivity);
       this.rank=1+this.cars.filter(b=>b.s>this.p.s).length;
       if(this.p.s>=this.track.length*this.lap) {
         this.splits.push(this.time);

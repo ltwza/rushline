@@ -630,9 +630,11 @@
     band(1.64,4.644,-.332,-.02,1.054,ink,false,26,3);
     band(1.72,4.562,-.234,-.179,1.067,paint,false,26,1,lights);
     both(() => {
-      // Cyan digital eyes are part of the visor HUD.
-      band(.237,.392,-.195,.078,1.087,ice,false,4,3,lights);
-      band(.265,.371,-.228,.102,1.089,ice,false,3,3,lights);
+      // Standing pilots get a separate, animated display in pilots.js.
+      if(driver!=='helmet'){
+        band(.237,.392,-.195,.078,1.087,ice,false,4,3,lights);
+        band(.265,.371,-.228,.102,1.089,ice,false,3,3,lights);
+      }
       ring([.494,-.056,.015],'x',[[-.055,.191,ink],[.031,.197,steel],[.077,.162,paint],
         [.095,.127,ink],[.096,.093,yellow],[.101,.063,ink],[.102,0]],16*detail);
       plate([[.389,.124,.054],[.422,.349,.253],[.389,.306,.399],[.414,.043,.271]],

@@ -93,8 +93,55 @@
     }
     return {ball,bar,side,ring,oval,lock,star,finish,surface,span};
   }
-  // Two hand-drawn expressions in a local atlas, projected onto the face.
-  function face(T,id,root) {
+  // Expressions 0–5 are neutral, blink, wink, smile, grin and laugh.
+  function expression(time,id,rank) {
+    if(rank===0){
+      const t=time%2.05;
+      if(t<.51)return [2,4,5,3,2][id];
+      return t<1.03?[4,2,4,2,5][id]:4;
+    }
+    if(rank===1)return time%1.64<1.28?5:4;
+    if(rank===2)return time%2.49<.6?2:4;
+    if((time+id*.63)%4.43<.105)return 1;
+    return rank===3?3:0;
+  }
+  // Small, curved LED patches follow the same ellipsoid as the visor.
+  function visor(T,head){
+    const frames=[];
+    for(let f=0;f<6;f++){
+      const frame=new T.Group();
+      head.add(frame);frames.push(frame);
+      const {surface,span,side,finish}=sculpt(T,frame);
+      const pixel=(x,y)=>[.591*sin(x)*cos(y),.565*sin(y),.579*cos(x)*cos(y)];
+      const stroke=(l,r,curve,width,col=0x91faff)=>surface([-1,1].map(s=>span(12,u=>{
+        const x=l+(r-l)*u;
+        return pixel(x,curve(u)+s*width);
+      })),col,true);
+      side(s=>{
+        const wink=f===2&&s===-1;
+        if(f===5||wink){
+          stroke(.15*s,.48*s,t=>.028-.145*(2*t-1)**2,.041);
+        }else if(f===4){
+          stroke(.178*s,.452*s,t=>-.002-.111*(2*t-1)**2,.052);
+        }else{
+          const h=f===1?.031:f===3?.12:.164;
+          surface([-1,1].map(v=>span(14,u=>pixel((.315+.083*cos(u*pi))*s,-.06+v*h*(.72+.28*sin(u*pi))))),0x91faff,true);
+        }
+        if(f>=2){
+          for(const x of [.56,.652])stroke(s*x,s*(x+.06),t=>-.202+.084*t,.034,0xff829c);
+          stroke(0,.094*s,t=>-.204-(f>3?.091:.045)*(1-t*t),.021);
+        }
+      });
+      finish();frame.visible=f===0;
+    }
+    return (time,rank)=>{
+      const show=expression(time,0,rank);
+      frames.forEach((g,i)=>g.visible=i===show);
+    };
+  }
+
+  // Hand-drawn expressions in a local atlas, projected onto the face.
+  function face(T,id,root,standing) {
     const [,rim,,shadow,,gloss,iris]=looks[id];
     const g=new T.SphereGeometry(1,36,24);
     const {position,uv}=g.attributes;
@@ -103,7 +150,9 @@
     if(typeof document==='undefined'){
       root.add(new T.Mesh(g,new T.MeshBasicMaterial({color:0xffead7})));return ()=>{};
     }
-    const atlas=document.createElement('canvas');atlas.width=512;atlas.height=1024;
+    // Seated drivers only blink, so keep their original two-frame atlas.
+    const columns=standing?3:1,size=standing?384:512;
+    const atlas=document.createElement('canvas');atlas.width=size*columns;atlas.height=size*2;
     const c=atlas.getContext('2d'),hex=v=>'#'+new T.Color(v).getHexString();
     function ellipse(x,y,w,h,color){
       c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fill();
@@ -112,20 +161,21 @@
       c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();
       c.moveTo(coords[0],coords[1]);c.quadraticCurveTo(...coords.slice(2));c.stroke();
     }
-    for(let blink=0;blink<2;blink++){
-      c.save();c.translate(256,256+blink*512);
+    for(let f=0;f<2*columns;f++){
+      c.save();c.scale(size/512,size/512);c.translate(256+512*(f%columns),256+(f>=columns?512:0));
       const skin=c.createRadialGradient(0,60,42,0,32,267);
       skin.addColorStop(0,'#fff4e5');skin.addColorStop(.58,'#ffe6d7');skin.addColorStop(1,'#f6af9f');
       c.fillStyle=skin;c.fillRect(-256,-256,512,512);
       for(const side of [-1,1]){
         c.save();c.scale(side,1);
         const blush=c.createRadialGradient(151,77,5,151,77,53);
-        blush.addColorStop(0,'#ff7d8e99');blush.addColorStop(1,'#ff7d8e00');
+        blush.addColorStop(0,f>1?'#ff6d89de':'#ff7d8e99');blush.addColorStop(1,'#ff7d8e00');
         ellipse(151,77,56,35,blush);
         for(let i=0;i<3;i++)stroke(3,'#f48f8b',[139+i*12,79,144+i*12,73,145+i*12,70]);
         stroke(7,hex(shadow),[64,-61,98,-81,143,-62]);
-        if(blink){
-          stroke(11,'#301f39',[48,30,103,-16,161,28]);c.restore();continue;
+        if(f===1||f===5||f===2&&side===-1){
+          stroke(f===5?17:12,'#301f39',[48,30,103,f===5?-45:-22,161,28]);
+          stroke(8,'#301f39',[150,18,166,16,172,8]);c.restore();continue;
         }
         ellipse(103,12,62,61,'#ffc3b0');
         ellipse(103,15,61,59,'#fff');
@@ -146,15 +196,29 @@
         c.restore();
       }
       stroke(4,'#edaa95',[-3,75,0,78,5,75]);
-      if(id===1||id===2){
+      if(f===2||f>=4){
+        const w=f===5?56:44,h=f===5?67:45;
+        c.save();c.translate(0,99);
+        c.beginPath();c.moveTo(-w,0);c.quadraticCurveTo(0,12,w,0);
+        c.bezierCurveTo(.74*w,h*1.37,-.74*w,h*1.37,-w,0);
+        c.fillStyle='#8c304e';c.fill();c.clip();
+        ellipse(0,h,w*.78,h*.56,'#ff8293');
+        ellipse(0,0,w*.93,14,'#fff');c.restore();
+      }else if(f===3){
+        stroke(8,'#a44860',[-37,107,0,153,37,107]);
+      }else if(id===1||id===2){
         ellipse(0,121,26,17,'#944258');ellipse(0,127,20,9,'#ff91a2');
         stroke(9,'#fff3e3',[-28,103,0,113,28,103]);
       } else stroke(5,'#a54964',[-23,112,1,131,23,111]);
       c.restore();
     }
-    const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.repeat.y=.5;
+    const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;
+    map.repeat.set(1/columns,.5);map.offset.y=.5;
     const mesh=new T.Mesh(g,new T.MeshBasicMaterial({map}));root.add(mesh);
-    return time=>{map.offset.y=((time+id*.63)%4.43<.105)?0:.5;};
+    return (time,rank)=>{
+      const f=expression(time,id,rank);
+      map.offset.set((f%columns)/columns,f<columns?.5:0);
+    };
   }
 
   function styleHair(T,id,head) {
@@ -265,23 +329,110 @@
     finish();
   }
 
-  function makePilotHead(T,id=0) {
+  function makePilotHead(T,id=0,standing=false,paint=0x00d8ec) {
     const head=new T.Group();
     if(id===0){
-      const helmet=window.makeKart(T,0x00d8ec,0,0,'helmet');
+      const helmet=window.makeKart(T,paint,0,0,'helmet');
       helmet.rotation.y=pi;
       head.add(helmet);
-      head.userData.update=()=>{};
+      head.userData.update=visor(T,head);
     } else {
-      const blink=face(T,id,head);
+      const blink=face(T,id,head,standing);
       styleHair(T,id,head);
       head.userData.update=blink;
     }
     return head;
   }
 
-  function makePilot(T,id=0) {
-    const pilot=new T.Group(),jacket=new T.Group(),head=makePilotHead(T,id);
+  function trophy(T,rank){
+    const cup=new T.Group();
+    const {bar,side,ring,oval,star,lock,finish}=sculpt(T,cup);
+    const [shade,metal,shine]=[
+      [0x9f4807,0xffad13,0xfff597],
+      [0x455fa6,0xa9ccf2,0xffffff],
+      [0x83341a,0xf58445,0xffd39d]
+    ][rank-1];
+    // Baked reflection bands keep the polished metal readable against every sky.
+    const enamel=(x,y,z)=>{
+      const a=Math.atan2(x,z);
+      const t=.47+.32*cos(a*3.5+.2)+.17*cos(a*8.5-1);
+      return t<.53?mix(T,shade,metal,t*1.89):mix(T,metal,shine,(t-.53)*2.1);
+    };
+    const disk=(bottom,top,r,rr,col)=>bar([0,bottom,0],[0,top,0],r,col,rr,24);
+    const rim=(y,r,t,col)=>ring([0,y,0],r,t,col,[pi/2,0,0]);
+    disk(-.405,-.385,.176,.176,metal);
+    disk(-.385,-.309,.177,.15,ink);
+    disk(-.309,-.28,.168,.143,metal);
+    disk(-.28,-.214,.142,.05,enamel);
+    disk(-.217,-.114,.049,.078,enamel);
+    rim(-.182,.061,.017,shine);
+    oval([[-.137,.069,.069],[-.10,.144,.144],[-.035,.196,.196],
+      [.115,.247,.247],[.151,.266,.266],[.165,.26,.26]],enamel,36);
+    disk(.134,.158,.237,.255,shade);
+    rim(.164,.261,.018,shine);rim(.125,.252,.008,shade);
+    side(s=>{
+      lock([[.209*s,.094,0,.023],[.332*s,.13,0,.026],[.397*s,.085,0,.024],
+        [.353*s,-.028,0,.025],[.176*s,-.084,0,.015]],metal,1,20);
+      lock([[.23*s,.091,.018,.007],[.334*s,.13,.023,.008],[.392*s,.085,.022,.007]],shine,.8,10);
+    });
+    bar([0,.029,.196],[0,.029,.249],.1,shade,.095,24);
+    ring([0,.029,.25],.092,.009,shine);
+    star(0,.029,.253,.081,shine,5,true);
+    finish();
+    cup.scale.setScalar([0,1.08,1,.94][rank]);
+    return cup;
+  }
+
+  // Keep each glove at its target. The elbow folds out on the same side of
+  // the body, with two equal-length segments from shoulder to palm.
+  function makeArm(T,body,id,s) {
+    const [paint,suit,trim]=looks[id];
+    const panel=id===4?snow:paint;
+    const upper=new T.Group(),lower=new T.Group(),hand=new T.Group();
+    body.add(upper,lower,hand);
+    const a=sculpt(T,upper),b=sculpt(T,lower),h=sculpt(T,hand);
+    const size=.349;
+    a.bar([0,0,0],[0,size,0],.122,panel,.09);
+    a.ball([0,size,0],[.099,.099,.099],suit);a.finish();
+    b.bar([0,0,0],[0,.29,0],.094,snow,.085);
+    b.bar([0,.105,0],[0,.196,0],.1,panel);
+    b.bar([0,.196,0],[0,.237,0],.101,trim);
+    b.bar([0,.237,0],[0,.293,0],.095,ink);b.finish();
+    h.ball([0,0,0],[.103,.099,.096],suit);
+    for(let i=0;i<3;i++)h.ball([.014*s,(i-1)*.046,.055],[.077,.034,.049],i===1?graphite:suit,10);
+    h.ball([-.061*s,.049,.053],[.048,.063,.045],snow,10);
+    h.ball([.086*s,.013,0],[.03,.052,.065],panel,10);h.finish();
+    const fingers=new T.Group(),p=sculpt(T,fingers);
+    hand.add(fingers);
+    for(let i=-1;i<=1;i++){
+      p.ball([.059*i,.113,0],[.034,i?.087:.105,.038],suit,12,-i*.15);
+      p.ball([.069*i,i?.17:.19,.008],[.03,.033,.035],snow,10);
+    }
+    p.finish();
+    const shoulder=new T.Vector3(.267*s,.357,0),elbow=new T.Vector3();
+    const up=new T.Vector3(0,1,0),axis=new T.Vector3(),fold=new T.Vector3();
+    function align(group,start,end){
+      group.position.copy(start);
+      axis.subVectors(end,start);
+      group.scale.y=axis.length()/size;
+      group.quaternion.setFromUnitVectors(up,axis.normalize());
+    }
+    return (x,y,z,angle=0,open=false)=>{
+      const palm=hand.position.set(x,y,z);
+      hand.rotation.z=angle;
+      fingers.visible=open;
+      axis.subVectors(palm,shoulder);
+      const h=Math.sqrt(Math.max(0,size*size-axis.lengthSq()*.25));
+      axis.normalize();
+      fold.set(.64*s,-1,-.1);
+      fold.addScaledVector(axis,-fold.dot(axis)).normalize();
+      elbow.lerpVectors(shoulder,palm,.5).addScaledVector(fold,h);
+      align(upper,shoulder,elbow);align(lower,elbow,palm);
+    };
+  }
+
+  function makePilot(T,id=0,paintColor) {
+    const pilot=new T.Group(),jacket=new T.Group(),head=makePilotHead(T,id,true,paintColor);
     const [paint,suit,trim]=looks[id],panel=id===4?snow:paint;
     const {ball,bar,ring,star,side,lock,oval,finish}=sculpt(T,pilot);
     const hip=.717;
@@ -310,7 +461,8 @@
       for(let k=0;k<2;k++)bar([x-.073,.18+k*.035,z+.175-k*.039],[x+.073,.18+k*.035,z+.175-k*.039],.02,trim,.02,7);
     });
     finish();
-    const body=sculpt(T,jacket);
+    const body=sculpt(T,jacket),idle=new T.Group(),sleeves=sculpt(T,idle);
+    jacket.add(idle);
     body.oval([[-.09,.213,.15],[0,.262,.193],[.136,.219,.163],[.379,.282,.208],
       [.446,.232,.162],[.485,.164,.142]],suit);
     body.oval([[.052,.254,.198],[.213,.249,.19],[.344,.297,.21],[.409,.294,.18],[.48,.166,.137]],panel);
@@ -354,34 +506,70 @@
       const hand=greeting?[-.548,.351,.366]:relaxed?[.473*s,-.116,.137]:[.294*s,.052,.248];
       const shoulder=[.267*s,.357,0];
       body.ball(shoulder,[.126,.128,.138],suit);
-      body.bar(shoulder,elbow,.124,panel,.089);
+      sleeves.bar(shoulder,elbow,.124,panel,.089);
       body.ball([.301*s,.333,.024],[.124,.117,.14],id===4?gold:snow,14,-s*.45);
       body.ball([.325*s,.345,.133],[.072,.045,.022],paint,10,-s*.46);
-      body.ball(elbow,[.099,.097,.103],suit);
-      body.bar(elbow,wrist,.093,snow,.085);
+      sleeves.ball(elbow,[.099,.097,.103],suit);
+      sleeves.bar(elbow,wrist,.093,snow,.085);
       const along=t=>elbow.map((a,i)=>(1-t)*a+t*wrist[i]);
-      body.bar(along(.412),along(.69),.101,panel);
-      body.bar(along(.695),along(.84),.102,trim);
-      body.bar(along(.843),wrist,.091,ink);
-      body.ball(hand,[.102,.102,.099],suit,16);
+      sleeves.bar(along(.412),along(.69),.101,panel);
+      sleeves.bar(along(.695),along(.84),.102,trim);
+      sleeves.bar(along(.843),wrist,.091,ink);
+      sleeves.ball(hand,[.102,.102,.099],suit,16);
       const [x,y,z]=hand;
-      for(let i=0;i<3;i++)body.ball([x+.021*s,y+(i-1)*.043,z+.053],[.069,.034,.051],i===1?graphite:suit,10);
+      for(let i=0;i<3;i++)sleeves.ball([x+.021*s,y+(i-1)*.043,z+.053],[.069,.034,.051],i===1?graphite:suit,10);
       if(greeting){
-        body.ball([x+.057,y+.089,z+.001],[.044,.098,.049],suit,12,-.17);
-        body.ball([x+.067,y+.145,z+.014],[.037,.043,.046],snow,10);
-      }else body.ball([x-.055*s,y+.043,z+.058],[.047,.052,.051],suit,10);
-      body.ball([x+.082*s,y,z],[.031,.057,.062],panel,10);
+        sleeves.ball([x+.057,y+.089,z+.001],[.044,.098,.049],suit,12,-.17);
+        sleeves.ball([x+.067,y+.145,z+.014],[.037,.043,.046],snow,10);
+      }else sleeves.ball([x-.055*s,y+.043,z+.058],[.047,.052,.051],suit,10);
+      sleeves.ball([x+.082*s,y,z],[.031,.057,.062],panel,10);
     });
     body.ball([0,.392,.211],[.068,.071,.025],suit,14);
     body.star(0,.392,.248,.057,trim,4,true);
-    body.finish();
+    body.finish();sleeves.finish();
+    const gestures=new T.Group(),cups=[];
+    let arms;
+    jacket.add(gestures);
     pilot.userData.head=head;
     pilot.userData.update=function(time=0) {
+      gestures.visible=false;idle.visible=true;
       const a=time*1.85+id*.61;
       jacket.position.y=hip+.012*sin(a);
-      jacket.rotation.y=.045*sin(a*.61);
+      jacket.rotation.set(0,.045*sin(a*.61),0);
       head.rotation.set(-.038+.025*sin(a+.75),.095*sin(a*.71),.034*cos(a*.63)+(id===2?-.08:0),'YXZ');
       head.userData.update(time);
+    };
+    pilot.userData.present=function(time=0,rank=0){
+      gestures.visible=true;idle.visible=false;
+      if(!arms)arms=[-1,1].map(s=>makeArm(T,gestures,id,s));
+      cups.forEach((cup,i)=>cup.visible=i===rank);
+      const joy=[.75,1,.65,.36][rank],a=time*(3+joy*1.3)+id*1.71;
+      const beat=sin(a),tilt=sin(a*.49)*joy;
+      jacket.position.y=hip+joy*.038*beat;
+      jacket.rotation.set(0,.077*tilt,.047*tilt);
+      head.rotation.set(-.054-.055*joy*beat,.075*cos(a*.68),-.128*tilt,'YXZ');
+      head.userData.update(time,rank);
+      if(!rank){
+        const w=sin(time*10);
+        for(let i=0;i<2;i++){
+          const pose=arms[i],s=i*2-1;
+          if(id===2)pose(s*.449,.602+.055*w*s,.445,-s*.41);
+          else if(id===4||id===0&&!i)pose(s*(.71+.081*w),.687+.048*beat,.292,-s*(.25+.42*w),true);
+          else if(i&&id===3)pose(.51,.93+.024*beat,.427,1.08,true);
+          else if(i&&id===1)pose(.658,.697+.122*beat,.322);
+          else pose(s*.305,.057,.242);
+        }
+      }else{
+        if(!cups[rank]){
+          cups[rank]=trophy(T,rank);
+          gestures.add(cups[rank]);
+        }
+        const cup=cups[rank],scale=cup.scale.x;
+        const y=.193+joy*(.092+.084*beat),z=.532+.035*beat;
+        cup.position.set(0,y,z);
+        arms[0](-.377*scale,y+.024,z);
+        arms[1]( .377*scale,y+.024,z);
+      }
     };
     pilot.userData.update();
     return pilot;

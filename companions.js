@@ -14,7 +14,7 @@
     }
     const body = joint(group);
     const head = joint(body);
-    const eyes = [];
+    const eyes = [], smileMesh = joint(head);
     const both = fn => { fn(-1); fn(1); };
 
     // Negative colors designate luminous inlays and catchlights.
@@ -90,9 +90,9 @@
       ball(e,-0xffffff,-w*.29,h*.34,w*.64,w*.31);
       ball(e,-0xfff5cf,w*.30,-h*.28,w*.63,w*.135);
     }
-    function smile(parent,y,z,w,color=ink) {
-      line(parent,color,.006,[-w,y+.011,z-.006],[-.55*w,y-.005,z],[0,y-.008,z+.001],[.55*w,y-.005,z],[w,y+.011,z-.006]);
-      both(s=>ball(parent,color,s*w,y+.011,z-.006,.006));
+    function smile(y,z,w,color=ink) {
+      line(smileMesh,color,.006,[-w,y+.011,z-.006],[-.55*w,y-.005,z],[0,y-.008,z+.001],[.55*w,y-.005,z],[w,y+.011,z-.006]);
+      both(s=>ball(smileMesh,color,s*w,y+.011,z-.006,.006));
     }
 
     function fox() {
@@ -128,7 +128,7 @@
         sweep(ear,toast,[[s*.049,.157,-.001,.071,.047],[s*.065,.202,0,.044,.031],[s*.082,.239,-.001,.019,.016],[s*.09,.247,0,0]],true);
         sweep(ear,cream,[[0,-.005,.054,.084,.036],[s*.014,.055,.061,.087,.036],[s*.036,.112,.047,.055,.026],[s*.072,.197,.019,.001]],true);
         sweep(ear,0xff9a87,[[s*.004,.019,.086,.053,.012],[s*.023,.067,.083,.060,.020],[s*.063,.155,.055,0]],true);
-        animations.push(t=>ear.rotation.z=s*(-.068+.034*sin(t*3+s)+.19*Math.max(0,cos(t*3.8+s))**18));
+        animations.push((t,joy)=>ear.rotation.z=s*(-.068+.034*sin(t*3+s)+.19*Math.max(0,cos(t*3.8+s))**18+.15*joy*sin(t*15)));
         sweep(head,orange,[[s*.19,-.04,.035,.079],[s*.27,-.036,.023,.067],[s*.353,.019,.002,0]]);
         sweep(head,cream,[[s*.14,-.113,.121,.089],[s*.249,-.105,.105,.073],[s*.337,-.055,.062,0]]);
         sweep(head,cream,[[s*.155,-.151,.09,.056],[s*.251,-.164,.07,.046],[s*.308,-.138,.04,0]]);
@@ -143,9 +143,9 @@
       sweep(head,apricot,[[.012,.19,.129,.046],[.078,.222,.114,.034],[.13,.25,.065,0]],true);
       ball(head,ink,0,-.073,.27,.036,.025,.020);
       ball(head,-pearl,-.011,-.065,.289,.006);
-      animations.push(t=>{
-        tail.rotation.y=-.19+.41*sin(3.5*t);
-        tail.rotation.z=.115*sin(2.4*t+.5);
+      animations.push((t,joy)=>{
+        tail.rotation.y=-.19+.41*sin(3.5*t)+.36*joy*sin(12*t);
+        tail.rotation.z=.115*sin(2.4*t+.5)+.24*joy;
         tie.rotation.z=.14*sin(3.8*t);
       });
     }
@@ -164,7 +164,7 @@
         ball(ear,aqua,0,.183,.029,.059,.154,.036);
         ball(ear,-cyan,0,.19,.049,.035,.119,.019);
         ball(ear,-0xf4ffff,0,.237,.068,.012,.04,.004);
-        animations.push(t=>ear.rotation.z=s*(-.255+.085*sin(2.7*t+s*.9)+.17*Math.max(0,sin(t*2.3+s))**8));
+        animations.push((t,joy)=>ear.rotation.z=s*(-.255+.085*sin(2.7*t+s*.9)+.17*Math.max(0,sin(t*2.3+s))**8+.24*joy*sin(t*9+s)));
         ball(head,navy,s*.279,.005,0,.068,.124,.114);
         ball(head,aqua,s*.311,.005,0,.054,.104,.096);
         ball(head,white,s*.329,.005,0,.045,.084,.079);
@@ -181,9 +181,9 @@
         ball(arm,white,0,-.064,0,.056,.100,.069);
         ball(arm,aqua,0,-.109,.028,.047,.054,.045);
         ball(arm,navy,0,-.13,.039,.031,.038,.04);
-        animations.push(t=>arm.rotation.z=s*(.64+.28*sin(t*3)));
+        animations.push((t,joy)=>arm.rotation.z=s*(.64+.28*sin(t*3)+joy*(1.32+.34*sin(t*11))));
       });
-      smile(head,-.046,.29,.037,-cyan);
+      smile(-.046,.29,.037,-cyan);
       ball(body,white,0,.242,0,.147,.137,.13);
       ball(body,navy,0,.246,.112,.085,.064,.022);
       star(body,0,.248,.137,.038,-cyan);
@@ -226,7 +226,7 @@
           ball(g,0xff617d,0,h,0,.049,.055,.042);
           ball(g,-0xffebb4,0,h+.015,.04,.017);
           both(side=>ball(g,0xff537e,side*.041,h*.61,.001,.032,.062,.024,0,0,-side*.63));
-          animations.push(t=>g.rotation.z=-s*(angle+.098*sin(t*3+i*.56)));
+          animations.push((t,joy)=>g.rotation.z=-s*(angle+.098*sin(t*3+i*.56)+joy*.16*sin(t*13-i*.9)));
         }
         eye(s,.148,-.009,.233,.048,.061,0x963775);
         ball(head,0xf57196,s*.21,-.078,.208,.046,.022,.011,0,s*.57);
@@ -234,11 +234,11 @@
         const wrist=joint(body,s*.107,.268,.021);
         ball(wrist,petal,0,-.039,.041,.050,.086,.056,-.42);
         for(let j=-1;j<=1;j++)ball(wrist,pink,j*.024,-.103,.08,.017,.038,.022,-.3,0,j*.35);
-        animations.push(t=>wrist.rotation.z=s*(.97+.38*sin(t*3+s*.42)));
+        animations.push((t,joy)=>wrist.rotation.z=s*(.97+.38*sin(t*3+s*.42)+joy*(.47+.54*sin(t*12+s*1.57))));
         ball(body,petal,s*.101,.102,.002,.068,.092,.072,.7,0,s*.43);
         ball(body,pink,s*.124,.062,.055,.052,.044,.042);
       });
-      smile(head,-.065,.271,.065,0x8b305f);
+      smile(-.065,.271,.065,0x8b305f);
       ball(head,0xff91ac,0,.211,-.013,.084,.084,.062);
       ball(head,saffron,0,.258,-.003,.049,.051,.047);
       star(head,0,.26,.047,.056,-0xffea76);
@@ -272,9 +272,9 @@
           ball(wing,gold,s*x,y,.03,.017);
         }
         ball(wing,gold,s*.38,.228,.015,.026);
-        animations.push(t=>{
-          wing.rotation.y=s*(.20+.37*sin(4*t));
-          wing.rotation.z=s*(.11+.087*sin(4*t-.7));
+        animations.push((t,joy)=>{
+          wing.rotation.y=s*(.20+.37*sin(4*t)+.34*joy*sin(t*16));
+          wing.rotation.z=s*(.11+.087*sin(4*t-.7)+joy*(.2+.42*sin(t*16-.65)));
         });
         // Multiple curved golden horn segments and cheek fins.
         sweep(head,gold,[[s*.142,.136,-.055,.069],[s*.169,.207,-.067,.065],[s*.192,.272,-.093,.05],[s*.235,.328,-.153,.031],[s*.236,.382,-.24,.001]],false,14);
@@ -295,11 +295,25 @@
         ball(head,0x36276e,s*.045,-.084,.302,.012,.013,.007);
         sweep(head,pearl,[[s*.076,-.156,.278,0],[s*.073,-.123,.287,.014]],true,8);
       });
-      smile(head,-.121,.304,.077);
+      smile(-.121,.304,.077);
       star(head,0,.124,.215,.036,-0xffde51);
       sweep(head,dusk,[[0,.165,.017,.077,.117],[0,.247,-.013,.056,.091],[0,.333,-.104,.005]],true);
     }
     [fox,rabbit,axolotl,dragon][id]();
+    // The greeting is attached to the head so the expressions follow every tilt.
+    const grin=joint(head), wink=id===0;
+    for(const e of eyes){
+      if(wink && e.position.x>0)continue;
+      const {x,y,z}=e.position, angle=e.rotation.y;
+      const arc=(u,v)=>[x+u*cos(angle),y+v,z+.026-u*sin(angle)];
+      const tint=id===1 ? -cyan : id===3 ? -0xffee78 : -ink;
+      const left=arc(-.049,-.018), right=arc(.049,-.018);
+      line(grin,tint,.014,left,arc(-.025,.012),arc(0,.023),arc(.025,.012),right);
+      for(const pt of [left,right])ball(grin,tint,...pt,.014);
+    }
+    const [mouthY,mouthZ,width]=[[-.134,.271,.029],[-.059,.294,.048],[-.084,.273,.064],[-.142,.309,.057]][id];
+    ball(grin,-0x571b41,0,mouthY,mouthZ,width,width*.72,.012);
+    ball(grin,id===1?-cyan:-0xff708d,0,mouthY-width*.31,mouthZ+.009,width*.68,width*.36,.006);
     for(const [parent,entries] of batches)entries.forEach((b,lit)=>{
       if(!b)return;
       const g=new T.BufferGeometry();
@@ -330,16 +344,31 @@
     group.add(shadow);
     group.userData.shadow=shadow;
     const headY=head.position.y;
-    group.userData.update=function update(time=0) {
+    function pose(time,joy,lift) {
       const t=time+id*4.2;
+      body.position.y=0;
       head.position.y=headY+.01*sin(t*3);
-      head.rotation.y=.19*sin(t*1.2);
-      head.rotation.z=.074*sin(t*1.8)+.027;
-      head.rotation.x=-.082+.038*cos(t*2.23);
+      head.rotation.y=.19*sin(t*1.2)*(1-joy);
+      head.rotation.z=.074*sin(t*1.8)+.027+joy*(wink ? .25 : .16*sin(t*8));
+      head.rotation.x=-.082+.038*cos(t*2.23)-.12*lift;
+      grin.visible=joy>.48;
+      smileMesh.visible=!grin.visible;
       const blink=1-.96*Math.max(0,cos(t*1.81+2))**104;
-      for(const e of eyes)e.scale.y=blink;
-      for(const fn of animations)fn(t);
-      shadow.material.opacity=.67-body.position.y*2.25;
+      for(const e of eyes){
+        const closing=!wink || e.position.x<0;
+        e.visible=!(grin.visible && closing);
+        e.scale.y=closing?blink*(1-Math.min(.9,joy*1.6)):blink;
+      }
+      for(const fn of animations)fn(t,joy);
+      body.position.y+=lift*(id===3 ? .23 : .16);
+      shadow.material.opacity=Math.max(.13,.67-body.position.y*2.25);
+    }
+    group.userData.update=(time=0)=>pose(time,0,0);
+    group.userData.present=function present(time=0) {
+      const joy=Math.max(0,Math.min(1,(time-.13)*7,(1.29-time)*7));
+      // Two short ballistic hops, with a smaller second bounce.
+      const hop=(center,radius)=>Math.max(0,1-((time-center)/radius)**2);
+      pose(time,joy,hop(.49,.32)+.48*hop(1.04,.20));
     };
     group.userData.update();
     return group;

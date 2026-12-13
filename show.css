@@ -1,0 +1,95 @@
+/* Parade and podium use the same full-screen WebGL canvas as the race. */
+#parade,#ceremony{position:absolute;inset:0;overflow:hidden;font-size:var(--u);isolation:isolate}
+#parade{background:linear-gradient(0deg,#03102bf5,#041532a1 12%,transparent 32%,transparent 78%,#06133270)}
+.trackStamp{position:absolute;left:var(--edge);top:5.4%;display:flex;align-items:center;gap:1.1em;font-size:1.04em;text-shadow:0 .15em .32em #0615388f;transform:skewX(-8deg)}
+.trackStamp svg{width:3.25em;height:3.25em;filter:drop-shadow(0 .14em .08em #003a70b0);stroke-width:1.9}
+.trackStamp b,.trackStamp small{display:block;font-weight:1000}
+.trackStamp b{font-size:2.36em;letter-spacing:.085em;line-height:1.2;-webkit-text-stroke:.015em}
+.trackStamp small{font:italic 900 .96em var(--digits);letter-spacing:.21em;margin-bottom:.19em}
+#skipShow{position:absolute;right:var(--edge);top:5.5%;font-size:max(13px,1.22em);height:2.75em;min-width:6.5em}
+.competitor{position:absolute;left:var(--edge);bottom:6.6%;filter:drop-shadow(0 3px 6px #04122e73)}
+.driverTitle{display:flex;align-items:center;gap:1.3em;transform:skewX(-10deg);font-weight:1000}
+.driverTitle em{background:var(--yellow);color:#102442;padding:.06em .36em 0 .3em;font:1000 2.57em var(--digits);border-radius:.08em;box-shadow:-.14em 0 0 .02em #001a45,-.27em 0 0 var(--yellow)}
+.driverTitle strong{font-size:3.45em;line-height:1.28;max-width:10em;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;-webkit-text-stroke:.02em}
+#yourCar{font-size:1.13em;background:var(--aqua);color:var(--ink);padding:.1em .5em;border-radius:.2em}
+.gearList{margin-top:.65em;display:flex;align-items:center;gap:.61em;font-size:1.36em;color:#dbedff;font-weight:700}
+.gearList svg{color:var(--aqua);width:1.6em;height:1.6em}
+.gearList i{height:.72em;width:.12em;background:#91d9ff8c;transform:skewX(-16deg);margin:0 .36em}
+#showOrder{position:absolute;bottom:6.5%;right:var(--edge);display:flex;gap:.64em;transform:skewX(-9deg)}
+#showOrder>div{width:4.42em;height:4.42em;position:relative;border:.15em solid #88b6ff66;border-radius:.45em;background:linear-gradient(140deg,#214787,#162656);opacity:.69}
+#showOrder i{transform:skewX(9deg)}
+#showOrder .current{opacity:1;transform:translateY(-.44em);border-color:var(--yellow);box-shadow:0 0 1.3em #ffc81e66}
+#showOrder b{position:absolute;left:0;bottom:-.65em;width:100%;background:var(--yellow);height:.27em;transform-origin:0}
+.curtain{position:absolute;inset:0;pointer-events:none;transform:translateX(-140%) skewX(-23deg);background:linear-gradient(90deg,transparent 12%,#0d71f5a8 40%,#fffffff7 54%,#72fbff9e 54.5%,transparent 65%);mix-blend-mode:screen}
+#ceremony{background:linear-gradient(180deg,#071b4e55,transparent 22%),linear-gradient(90deg,transparent 58%,#0110385c)}
+#ceremony .trackStamp svg{color:#ffed75;stroke-width:2.4}
+.medallist{position:absolute;top:0;left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em;padding:.21em .84em .28em;background:#051739cf;box-shadow:inset 0 0 0 1px #d8efffa1,0 2px 6px #05173644;color:white;font-size:max(10px,1.16em);font-weight:800;border-radius:.45em}
+.medallist.personal{color:#09234d;background:#ffdf3b;box-shadow:inset 0 0 0 1px #ffffb7,0 2px 6px #05173644}
+#report{position:absolute;top:50%;right:3.1%;width:32.7%;transform:translateY(-50%);font-size:min(1.19vw,2.18vh);max-height:95%;overflow:auto;touch-action:pan-y;scrollbar-width:thin;box-shadow:0 1em 3.5em #00133273,inset 0 0 0 1px #91ddff75;border-radius:1.05em;background:linear-gradient(145deg,#153b6cfa,#071934f7 70%);animation:resultsIn .48s ease-out}
+@keyframes resultsIn{from{opacity:0;transform:translate(12%,-50%)}}
+.reportHead,.bestLine,.payout,.raceActions,.raceLinks,.rankRow,#lapTimes{display:flex;align-items:center;justify-content:space-between}
+.reportHead{position:relative;isolation:isolate;background:linear-gradient(110deg,#1769c1,#103b83);padding:1.12em 1.6em 1.12em 1.4em;border-bottom:2px solid #51e9ff;overflow:hidden;gap:.64em}
+.reportHead:before{content:"";position:absolute;inset:0 19% 0 -20%;background:repeating-conic-gradient(#ffffff24 0 25%,transparent 0 50%) 0 0 / 2.5em 2.5em;transform:skew(-18deg);mask-image:linear-gradient(90deg,black,transparent);z-index:-1}
+#placeResult{display:flex;align-items:baseline;gap:.15em;font-weight:900;transform:skewX(-9deg);white-space:nowrap;font-size:1.38em;line-height:1.15;text-shadow:0 .09em .2em #041c4f77}
+#placeResult strong{font:italic 1000 2.7em/.98 var(--digits);letter-spacing:-.05em;color:var(--yellow);-webkit-text-stroke:.02em}
+.finalTime{text-align:right}
+.finalTime small{color:#bdefff;font-size:.86em;letter-spacing:.14em;font-weight:700}
+.finalTime strong{display:block;font:italic 900 2.08em/1.16 var(--digits);margin-top:.08em}
+.reportContent{padding:0 1.38em .8em}
+.bestLine{height:3.25em;justify-content:start;color:#c2dafa;gap:.95em;font-size:.94em}
+.bestLine b{font:700 1.1em var(--digits)}
+#newBest{font-weight:800;letter-spacing:.04em;font-size:.86em;background:#ffdf37;color:#292053;transform:skew(-8deg);font-style:normal;padding:.17em .52em;border-radius:.19em}
+#orderList{display:grid;gap:.25em}
+.rankRow{height:2.63em;justify-content:start;padding:0 .82em 0 .46em;gap:.68em;background:#8db6ef12;border:1px solid #ffffff0a;border-radius:.33em}
+.rankRow.personal{background:linear-gradient(105deg,#00cecf4d,#195f86a6);box-shadow:inset .18em 0 #50ffff;border-color:#63fbff6b}
+.rankRow .position{min-width:1.48em;text-align:center;font:italic 1000 1.2em var(--digits);color:#99afc9}
+.rankRow:nth-child(1) .position{color:#ffe251}.rankRow:nth-child(2) .position{color:#c5edff}.rankRow:nth-child(3) .position{color:#ffad78}
+.rankRow .miniature{height:2.15em;width:2.15em}
+.rankRow strong{max-width:10em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rankRow b{margin-left:auto;font:700 1.03em var(--digits);letter-spacing:.035em}
+.rankRow.personal b,.rankRow.personal strong{color:var(--aqua)}
+.rankRow small{color:#042841;background:var(--aqua);border-radius:.22em;font-size:.75em;padding:.1em .32em;font-weight:900}
+#lapTimes{padding:1.1em 0;color:#b0c7e8;border-bottom:1px solid #c3ddff28;font-size:.89em}
+#lapTimes b{margin-left:.6em;font:700 1.06em var(--digits);color:#fff}
+.payout{height:3.5em;font-weight:700}
+.payout strong{display:flex;align-items:center;gap:.54em;font:italic 900 1.34em var(--digits);color:#ffe650}
+.payout .coin{font-size:.77em}
+.raceActions{gap:.85em}
+.raceActions button{flex:1.24;height:2.85em;font-size:1.18em;letter-spacing:.02em}
+#again{flex:1;font-weight:800;background:#214779;border-radius:.4em;box-shadow:0 .13em #041532,inset 0 0 0 1px #83c2ef6b}
+.raceLinks{padding:.9em .48em 0;font-size:.94em;color:#c4e3ff}
+.raceLinks button{display:flex;align-items:center;gap:.42em;padding:.45em 0}
+.raceLinks button:hover,#again:hover{color:var(--aqua)}
+@media(max-aspect-ratio:7/5){
+  #report{font-size:1.34vw;width:36.5%;right:2%}
+}
+@media(min-aspect-ratio:7/5) and (max-height:550px){
+  #report{font-size:min(1.48vw,2.68vh);width:35%;right:max(1.8%,env(safe-area-inset-right))}
+  .reportContent{padding:0 .95em .3em}
+  .reportHead{padding:.56em 1em}
+  .finalTime strong{font-size:1.76em}
+  #placeResult{font-size:1.16em}
+  .rankRow{height:2.26em;gap:.51em}
+  .rankRow .miniature{width:1.92em;height:1.92em}
+  .bestLine,.payout{height:2.55em}
+  #lapTimes{padding:.65em 0}
+  .raceLinks{padding-top:.6em}
+  .raceLinks button{padding:.65em .2em}
+}
+@media(max-aspect-ratio:11/10){
+  #ceremony{background:linear-gradient(180deg,#051b4e50,transparent 15%,transparent 34%,#0413318c 70%)}
+  #report{top:auto;bottom:1.4%;transform:none;right:4%;width:92%;font-size:min(3.12vw,1.44vh);height:auto;max-height:51%;animation:none}
+  .reportHead{padding:.52em 1.42em}
+  .rankRow{height:2.05em}
+  .rankRow .miniature{width:1.9em;height:1.9em}
+  .bestLine,.payout{height:2.38em}
+  #lapTimes{padding:.73em 0}
+  .raceLinks{padding-top:.51em}
+  .reportContent{padding-bottom:.35em}
+  .trackStamp{font-size:1.84em;top:3.1%}
+  #ceremony .trackStamp{font-size:1.53em;top:2%}
+  .medallist{font-size:min(2.65vw,1.85vh);max-width:7em}
+  #skipShow{top:3.1%}
+  .competitor{font-size:2em;bottom:13.5%}
+  #showOrder{font-size:1.95em;right:auto;left:var(--edge);bottom:4%}
+}

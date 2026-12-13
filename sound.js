@@ -130,6 +130,10 @@ window.createRaceAudio = function () {
         lastPlayed[name] = t;
         switch (name) {
             case 'click': tone(t, 730, 1050, 0.083, 0.12); break;
+            case 'reveal':
+                rush(t, 420, 2600, 0.26, 0.13, master, 0.06);
+                tone(t, 105, 49, 0.26, 0.14);
+                break;
             case 'tick': tone(t, 660, 660, 0.25, 0.23, 'triangle'); break;
             case 'go':
                 tone(t, 1320, 1320, 0.54, 0.23, 'triangle');

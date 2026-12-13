@@ -65,6 +65,13 @@ for(const t of tracks) {
     assert.ok(g.finished);
     assert.equal(g.splits.length,2);
     assert.ok(g.rank>=1 && g.rank<=6);
+    const snapshot=JSON.stringify(g);
+    const order=g.standings();
+    assert.equal(new Set(order.map(car=>car.i)).size,6);
+    assert.equal(order[g.rank-1].i,0);
+    assert.equal(order[g.rank-1].finishTime,g.time);
+    assert.ok(order.every((car,i)=>car.finishTime>0 && (!i||car.finishTime>=order[i-1].finishTime)));
+    assert.equal(JSON.stringify(g),snapshot,'background finish must leave live race unchanged');
     const count=key=>events.filter(e=>e===key).length;
     assert.equal(count('finish'),1);
     assert.equal(count('空喷'),t.jumps.length*t.laps);

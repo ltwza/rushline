@@ -81,6 +81,9 @@ test('Only the first settlement pays. Time trials never count as podiums.',()=>{
     step(race,1);
     assert.ok(race.finished);
     assert.equal(race.rank,rank);
+    const order=race.standings();
+    assert.equal(order.length,solo?1:6);
+    assert.equal(order[rank-1].i,0);
     const amount=300+id*35+(solo?80:(6-rank)*38)+(record?80:0);
     assert.equal(reward(g,race,record),amount);
     assert.equal(reward(g,race,!record),0);
