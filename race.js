@@ -8,9 +8,13 @@
 
   // Track coordinates describe position only. Steering and momentum use world angles.
   class Race {
-    constructor(track, solo, emit) {
+    constructor(track, solo, emit, ratings=[80,80,80,80,80]) {
       this.track=track;
       this.emit=emit;
+      // The same budget of five ratings is traded between disciplines.
+      const [speed,turn,accel,grip,tank]=ratings.map(n=>n-80);
+      this.tune={speed:55+speed*.28,turn:1+turn*.008,accel:1+accel*.009,
+        grip:1+grip*.012,boostTime:2.45+tank*.027};
       this.time=0;
       this.lap=1;
       this.splits=[];
@@ -61,7 +65,7 @@
     boost() {
       if(!this.nitro || this.p.boost>.25 || this.p.speed<0) return;
       this.nitro--;
-      this.p.boost=2.45;
+      this.p.boost=this.tune.boostTime;
       this.p.speed=Math.min(88,Math.max(18,this.p.speed+3));
       this.emit('boost',this.p.mini>0?'WC 喷':'氮气加速');
     }
@@ -163,21 +167,21 @@
         this.tapGas();
       }
       const active=p.boost>0, mini=p.mini>0, pad=p.pad>0;
-      let maxSpeed=55+Number(active)*20+Number(mini)*11+Number(pad)*9;
+      let maxSpeed=this.tune.speed+Number(active)*20+Number(mini)*11+Number(pad)*9;
       maxSpeed=Math.min(maxSpeed,88);
       const powered=active||mini||pad;
-      if(p.drift) maxSpeed-=dir?12:8;
+      if(p.drift) maxSpeed-=(dir?12:8)/this.tune.grip;
       if(k.brake) p.speed=Math.max(-12,p.speed-(p.speed>0?46:12)*dt);
       else if(k.gas || powered) {
         if(p.speed<maxSpeed) {
           const a=(powered?39:21)-Math.min(12,Math.max(0,p.speed)*.21);
-          p.speed=Math.min(maxSpeed,p.speed+dt*(a-r.slope*24));
+          p.speed=Math.min(maxSpeed,p.speed+dt*(a*this.tune.accel-r.slope*24));
         } else p.speed=damp(p.speed,maxSpeed,p.drift?2.8:2.1,dt);
       } else {
         const drag=(p.drift?11:9)*dt;
         p.speed=Math.sign(p.speed)*Math.max(0,Math.abs(p.speed)-drag);
       }
-      p.steer=damp(p.steer,dir,dir?10.5:14,dt);
+      p.steer=damp(p.steer,dir,dir?10.5:14*this.tune.grip,dt);
       const grip=clamp(Math.abs(p.speed)/11,0,1);
       const tighten=clamp(this.driftTime/.72,0,1);
       const rate=p.drift ? p.drift*(dir?1.19+1.21*tighten:.73+.27*tighten) :
@@ -185,10 +189,10 @@
       const diff=wrap(r.yaw-p.velocity);
       const correction=assist && !p.drift && p.speed>4
         ? clamp(diff*(dir?.65:2.65),-.48,.48) : 0;
-      p.velocity+=dt*(rate*grip*sensitivity+correction);
+      p.velocity+=dt*(rate*grip*sensitivity*this.tune.turn+correction);
       if(counter)p.velocity-=p.slip*.16;
       p.velocity=r.yaw+clamp(wrap(p.velocity-r.yaw),-1.32,1.32);
-      p.slip=damp(p.slip,p.drift*(dir?.65:.4),counter?24:p.drift?8.5:10.5,dt);
+      p.slip=damp(p.slip,p.drift*(dir?.65:.4)/this.tune.grip,counter?24:p.drift?8.5:10.5*this.tune.grip,dt);
       p.yaw=p.velocity+p.slip+.038*p.steer*grip;
 
       // Project the free displacement onto the local tangent and normal.

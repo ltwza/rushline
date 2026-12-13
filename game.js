@@ -9,20 +9,27 @@ function timeText(n) {
 }
 const prefs={track:0,solo:false,sound:true,music:false,assist:true,far:false,steer:100,paint:0x00d8ec,records:{}};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('rushline.1')));}catch(e){}
-const save=()=>{try{localStorage.setItem('rushline.1',JSON.stringify(prefs));}catch(e){}};
+const garage=Collection.garage(prefs.garage);
+if(!prefs.garage)garage.paints[0]=prefs.paint;
+prefs.garage=garage;
+const carPaint=()=>garage.paints[garage.gear.cars]??Collection.catalog.cars[garage.gear.cars].paint;
+const save=()=>{
+  try{localStorage.setItem('rushline.1',JSON.stringify(prefs));}
+  catch(e){$('noSave').hidden=false;}
+};
 const audio=createRaceAudio();
 audio.setEnabled(prefs.sound);
 audio.setMusic(prefs.music);
 const view=initView();
 function initView(){
-  try{return new RaceView($('scene'),$('fx'),prefs.paint);}
+  try{return new RaceView($('scene'),$('fx'),carPaint(),garage.gear.cars,garage.gear.pilots);}
   catch(e){
     $('loading').innerHTML='<b>RUSHLINE</b><small>无法启动 3D 画面。请用手机自带浏览器或启用硬件加速的 Chrome、Edge 打开。</small>';
     throw e;
   }
 }
 const tracks=routes.map((_,i)=>buildTrack(i));
-let track,race,mode='menu',dialog='',beforePause,clock=0;
+let track,race,mode='lobby',dialog='',beforePause;
 let countdown=0,startAt=-1,toast=0,accumulator=0;
 const keyState=new Set(),controls={};
 const recordKey=()=>track.id+(prefs.solo?'-solo':'-race');
@@ -81,7 +88,6 @@ function select(index){
   const t=tracks[prefs.track];
   if(t!==track){
     track=t;
-    view.setTrack(track);
     hudMap=makeMap($('minimap').firstElementChild,track,true);
     makeMap($('previewMap').firstElementChild,track,false)();
   }
@@ -93,7 +99,10 @@ function select(index){
   $('stars').innerHTML=Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 24"><path fill="'+(i<track.stars?'currentColor':'none')+'" d="m12 2 3 6.6 7.2.9-5.3 5 .9 7L12 18l-6.2 3.5 1.1-7-5.2-5 7-.9Z"/></svg>').join('');
   [...$('cards').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===track.id)));
   setSolo(prefs.solo);
-  view.menu(0);
+  if(mode!=='lobby'){
+    if(view.track!==t)view.setTrack(t);
+    view.menu(0);
+  }
 }
 function setSolo(solo){
   prefs.solo=solo;
@@ -118,12 +127,14 @@ function hidePanel(){
 }
 function menu(){
   mode='menu';race=null;clearInput();hidePanel();view.reset();
+  if(view.track!==track)view.setTrack(track);
+  $('lobby').hidden=$('terrace').hidden=true;
   $('hud').hidden=true;$('menu').hidden=false;
   setSolo(prefs.solo);view.menu(0);
 }
 function start(){
   tap();clearInput();hidePanel();
-  race=new Race(track,prefs.solo,emit);
+  race=new Race(track,prefs.solo,emit,Collection.catalog.cars[garage.gear.cars].stats);
   view.reset();
   mode='countdown';countdown=3;startAt=-1;accumulator=0;toast=0;
   $('notice').textContent='';$('spray').textContent='';
@@ -153,7 +164,8 @@ function pause(){
   pausePanel();
 }
 function pausePanel(){
-  panel('pause','比赛暂停',row(track.name,'第 '+race.lap+' 圈 · '+timeText(race.time))+primary('resume','继续比赛')+secondary('retry','重新开始')+secondary('guide','操作指南')+secondary('options','游戏设置')+secondary('toMenu','返回选关'));
+  panel('pause','比赛暂停',row(track.name,'第 '+race.lap+' 圈 · '+timeText(race.time))+primary('resume','继续比赛')+secondary('retry','重新开始')+secondary('guide','操作指南')+secondary('options','游戏设置')+secondary('toMenu','返回选关')+secondary('pauseHome','返回大厅'));
+  $('pauseHome').onclick=()=>{tap();hall.home();};
   $('resume').onclick=resume;
   $('retry').onclick=start;
   $('toMenu').onclick=()=>{tap();menu();};
@@ -168,12 +180,16 @@ function finish(){
   mode='finished';clearInput();
   audio.update(.01,0,0,0,false);
   const key=recordKey(),pb=prefs.records[key],best=pb==null||race.time<pb;
-  if(best){prefs.records[key]=race.time;save();}
+  if(best)prefs.records[key]=race.time;
+  const coins=Collection.reward(garage,race,best);
+  save();
   const result=prefs.solo?'计时完成':'第 '+race.rank+' 名　/　6';
   panel('finish',track.name+' · 完赛',
     '<div class="result">'+result+'<strong>'+timeText(race.time)+'</strong><b>'+(best?'刷新个人最佳':'个人最佳 '+timeText(pb))+'</b></div>'+
     race.splits.map((t,i)=>row('第 '+(i+1)+' 圈',timeText(t-(race.splits[i-1]||0)))).join('')+
-    primary('next',track.id===4?'回到首关':'下一关')+secondary('retry','再来一局')+secondary('toMenu','返回选关'),false);
+    '<div class="prize"><i class="coin"></i>完赛奖励 +'+coins+' 金币</div>'+
+    primary('next',track.id===4?'回到首关':'下一关')+secondary('retry','再来一局')+secondary('toMenu','返回选关')+secondary('finishHome','返回大厅'),false);
+  $('finishHome').onclick=()=>{tap();hall.home();};
   $('next').onclick=()=>{select(track.id+1);start();};
   $('retry').onclick=start;
   $('toMenu').onclick=()=>{tap();menu();};
@@ -208,10 +224,10 @@ function soundIcon(){
 function settings(){
   tap();
   const list=[['sound','音效总开关'],['music','比赛音乐'],['assist','辅助回正'],['far','远距追车镜头']];
-  const paints=[0x00d8ec,0xfe4f56,0xffae12,0x956aff,0x6ff749];
+  const paints=[...new Set([Collection.catalog.cars[garage.gear.cars].paint,0x00d8ec,0xfe4f56,0xffae12,0x956aff,0x6ff749])];
   panel('settings','游戏设置',list.map(([k,label])=>row(label,'<button class="switch" data-toggle="'+k+'" aria-pressed="'+prefs[k]+'">'+(prefs[k]?'开启':'关闭')+'</button>')).join('')+
     row('<label for="steer">转向灵敏度</label>','<input id="steer" type="range" min="80" max="120" step="5" value="'+prefs.steer+'"><output id="steerValue">'+prefs.steer+'%</output>')+
-    row('车身配色','<span class="paints">'+paints.map((p,i)=>'<button data-paint="'+p+'" aria-label="'+['海蓝','珊瑚红','金橙','亮紫','绿'][i]+'" aria-pressed="'+(prefs.paint===p)+'" style="--paint:#'+p.toString(16).padStart(6,'0')+'"></button>').join('')+'</span>')+
+    row('车身配色','<span class="paints">'+paints.map((p,i)=>'<button data-paint="'+p+'" aria-label="'+(i?'车漆 '+i:'原厂色')+'" aria-pressed="'+(carPaint()===p)+'" style="--paint:#'+p.toString(16).padStart(6,'0')+'"></button>').join('')+'</span>')+
     '<p>辅助回正在松开方向键后帮助车头沿赛道摆正。关闭后可完全手动控制走线。</p>');
   $('steer').oninput=()=>{
     prefs.steer=Number($('steer').value);
@@ -225,7 +241,7 @@ function settings(){
     b.setAttribute('aria-pressed',String(prefs[k]));b.textContent=prefs[k]?'开启':'关闭';
   });
   document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{
-    tap();prefs.paint=Number(b.dataset.paint);view.setPaint(prefs.paint);save();
+    tap();garage.paints[garage.gear.cars]=Number(b.dataset.paint);hall.sync();
     document.querySelectorAll('[data-paint]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
     if(mode==='paused')view.race(0,race,prefs.far);
   });
@@ -256,10 +272,16 @@ document.addEventListener('keydown',e=>{
   const code=e.code;
   if(e.altKey||e.metaKey)return;
   if(code==='Escape'||code==='KeyP'){
-    if(!e.repeat){if(dialog)closePanel();else pause();}
+    if(code==='KeyP'&&e.target.tagName==='INPUT')return;
+    if(!e.repeat){
+      if(dialog)closePanel();
+      else if(mode==='menu'||mode==='lobby')hall.home();
+      else pause();
+    }
     return;
   }
   if(dialog)return;
+  if(mode==='lobby'){hall.key(e);return;}
   if(mode==='menu'){
     if(e.repeat||e.ctrlKey)return;
     if(code==='ArrowLeft'||code==='ArrowRight'){
@@ -291,6 +313,7 @@ $('settingsBtn').onclick=settings;
 $('close').onclick=closePanel;
 $('overlay').onclick=e=>{if(e.target===$('overlay'))closePanel();};
 $('pauseBtn').onclick=pause;
+$('toLobby').onclick=()=>{tap();hall.home();};
 window.addEventListener('resize',()=>{
   view.resize();
   if(mode==='paused'||mode==='finished')view.race(0,race,prefs.far);
@@ -331,7 +354,9 @@ function tick(dt){
 let last=performance.now();
 function frame(now){
   let dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
-  if(mode==='menu'){
+  if(mode==='lobby'){
+    view.time+=dt;hall.draw(view.time,dt);
+  }else if(mode==='menu'){
     view.time+=dt;view.menu(dt);
   }else if(mode==='drive'||mode==='countdown'){
     view.time+=dt;accumulator+=dt;
@@ -346,7 +371,8 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 soundIcon();
+const hall=createHall(view,garage);
 select(prefs.track);
-menu();
+hall.home();
 $('loading').hidden=true;
 requestAnimationFrame(frame);

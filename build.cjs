@@ -5,7 +5,9 @@ const read = file => fs.readFileSync(path.join(__dirname, file),'utf8');
 const pics = Array.from({length:5}, (_,i) =>
   'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname,'art','track-'+i+'.webp')).toString('base64'));
 const page = read('index.html')
-  .replace('<link rel="stylesheet" href="style.css">',() => '<style>\n'+read('style.css')+'\n</style>')
+  .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g,(_,file) =>
+    '<style>\n'+read(file).replace(/art\/(lobby|collection)\.webp/g,img=>
+      'data:image/webp;base64,'+fs.readFileSync(path.join(__dirname,img)).toString('base64'))+'\n</style>')
   .replace(/<script src="([^"]+)"><\/script>/g,(_,file) => {
     let src = read(file);
     if(file==='game.js'){

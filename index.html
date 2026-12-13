@@ -11,6 +11,7 @@
   <meta property="og:image" content="https://ltwza.github.io/rushline/preview.png">
   <title>逐风竞速 · RUSHLINE</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="lobby.css">
 </head>
 <body>
   <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -31,13 +32,97 @@
     <symbol id="i-bottle" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M9 1h6v2H9zM8 5h8l2 2v13l-2 2H8l-2-2V7zm5 2-4 7h3l-1 5 5-8h-3z" fill-rule="evenodd"/></symbol>
   </svg>
   <main id="game">
+    <div id="terrace" hidden></div>
     <canvas id="scene"></canvas>
-    <div id="menu" hidden>
-      <header>
+    <div id="lobby" hidden>
+      <div class="dust" aria-hidden="true"></div>
+      <div class="hallTop">
+        <button id="profile" aria-label="编辑头像和昵称">
+          <span class="portrait" id="face"></span>
+          <span class="identity"><strong id="nickname"></strong>
+            <svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4L8 20l-5 1ZM13 7l4 4"/></svg>
+            <span class="level"><b id="level"></b><span><i id="xp"></i></span></span>
+          </span>
+        </button>
+        <button id="shopBack" hidden><svg><use href="#i-back"/></svg><strong id="shopTitle"></strong></button>
+        <div class="hallTools">
+          <button id="balance" aria-label="金币与获取方式"><i class="coin"></i><b id="coins"></b><span>+</span></button>
+          <button class="glass round" id="lobbySettings" aria-label="游戏设置"><svg><use href="#i-gear"/></svg></button>
+        </div>
+      </div>
+      <div id="hallHome">
+        <div id="turnPad"></div>
+        <nav class="playModes" aria-label="游戏模式">
+          <button id="openRace" class="modeButton gold">
+            <svg viewBox="0 0 110 96"><defs><linearGradient id="chrome" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#e7fbff"/><stop offset="1" stop-color="#86b2fa"/></linearGradient>
+              <linearGradient id="sunny" x2=".3" y2="1"><stop stop-color="#fff8ae"/><stop offset=".4" stop-color="#ffdd42"/><stop offset="1" stop-color="#ff8118"/></linearGradient>
+              <pattern id="finishGrid" width="27" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(12) skewX(-12)"><rect width="27" height="26" fill="#f6fdff"/><path d="M0 0H13.5V13H0ZM13.5 13H27V26H13.5Z" fill="#122553"/></pattern>
+            </defs>
+            <path d="M32 8L12 87" stroke="#643c39" stroke-width="7"/><path d="M30 8L10 87" stroke="#fff" stroke-width="3"/>
+            <path d="M31 14C61-3 78 40 108 17L89 64C63 84 41 42 19 59Z" fill="url(#finishGrid)" stroke="#fff" stroke-width="2.5"/>
+            <path d="M28 30C55 12 71 57 102 32L95 51C69 74 46 30 22 47Z" fill="#6088ff" opacity=".24"/>
+            <circle cx="32" cy="8" r="5" fill="url(#sunny)" stroke="#fff" stroke-width="1.5"/></svg>
+            <span>六人竞速<small>RACE</small></span><svg><use href="#i-next"/></svg>
+          </button>
+          <button id="openSolo" class="modeButton aqua">
+            <svg viewBox="0 0 105 96">
+              <path d="M14 45h27M4 57h30m-19 12h19" stroke="#abffff" stroke-width="5"/>
+              <g transform="rotate(16 60 52)"><path d="M59 10v10M33 20l5 7m42 0 6-7" stroke="#133984" stroke-width="8"/>
+              <path d="M51 7h17" stroke="#fff" stroke-width="9"/>
+              <circle cx="59" cy="54" r="36" fill="#11396d" stroke="#1969c3" stroke-width="5"/>
+              <circle cx="59" cy="51" r="32" fill="#133299" stroke="url(#chrome)" stroke-width="8"/>
+              <path d="M37 56a22.5 22.5 0 1 1 38 10" stroke="#32f9ff" stroke-width="4" stroke-dasharray="3 4"/>
+              <path d="m56 46 19-14-12 22-7 3z" fill="#ffeb66"/><circle cx="59" cy="51" r="5" fill="white"/></g>
+            </svg>
+            <span>计时挑战<small>TIME TRIAL</small></span><svg><use href="#i-next"/></svg>
+          </button>
+          <button id="career" class="modeButton violet">
+            <svg viewBox="0 0 110 96">
+              <path d="M37 17H14q3 28 27 28m34-28h22q-3 28-26 28M55 48v25" stroke="#fff1a2" stroke-width="7"/>
+              <path d="M26 9H85Q81 62 55 62T26 9ZM34 71h43l5 12H29Z" fill="url(#sunny)" stroke="#ffeb91" stroke-width="2"/>
+              <path d="M23 10h65" stroke="#fffbdc" stroke-width="6"/>
+              <path d="M55 16l5 10 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2Z" fill="#fffde6"/>
+              <path d="M29 86h53" stroke="#ffe891" stroke-width="5"/></svg>
+            <span>个人生涯<small>CAREER</small></span><svg><use href="#i-next"/></svg>
+          </button>
+        </nav>
+        <footer class="hallDock">
         <div class="logo" aria-label="逐风竞速 RUSHLINE">
           <svg viewBox="0 0 110 89" fill="none"><path d="M0 9h104L89 26H17z" fill="#fff"/><path d="M24 33h72L76 54H56L39 77l-12-13 17-22H32z" fill="#32f6ff"/><path d="M68 55h18l16 22H81z" fill="#ffdf28"/><path d="M5 36h15l15 16H20z" fill="#fff"/></svg>
           <div><b>逐风竞速</b><small>RUSHLINE</small></div>
         </div>
+        <nav id="facilities" aria-label="我的收藏">
+          <button data-hall="cars"><i id="carThumb"></i><span>车库<small>GARAGE</small></span></button>
+          <button data-hall="pets"><i id="petThumb"></i><span>宠物<small>PETS</small></span></button>
+          <button data-hall="pilots"><i id="skinThumb"></i><span>皮肤<small>SKINS</small></span></button>
+          <button data-hall="bag">
+            <svg viewBox="0 0 84 84">
+              <defs><linearGradient id="bagOrange" x2=".28" y2="1"><stop stop-color="#ffef91"/><stop offset=".6" stop-color="#ff9c38"/><stop offset="1" stop-color="#df4a13"/></linearGradient></defs>
+              <g transform="rotate(9 42 42)" stroke="#273467" stroke-width="4">
+              <rect x="32" y="7" width="21" height="22" rx="9" fill="none" stroke="#afbffe" stroke-width="7"/>
+              <rect x="9" y="40" width="66" height="30" rx="6" fill="#f68f29"/>
+              <path d="M15 67V39Q15 14 42 14T69 39V67Q69 76 60 76H24Q15 76 15 67Z" fill="#5253a8"/>
+              <path d="M21 68V38Q21 18 44 18T67 38V68Z" fill="url(#bagOrange)" stroke="#ffe287" stroke-width="2"/>
+              <rect x="20" y="45" width="47" height="26" rx="7" fill="#454b91"/>
+              <path d="M24 51h39M37 32h13" stroke="#fdfbff" stroke-width="4"/>
+              <rect x="52" y="50" width="6" height="10" rx="2" fill="#ffeb5c" stroke="none"/></g>
+            </svg>
+            <span>背包<small>INVENTORY</small></span></button>
+        </nav>
+        <button id="hallHelp"><svg><use href="#i-guide"/></svg>操作指南</button>
+        </footer>
+      </div>
+      <div id="shop" hidden>
+        <div id="shopSpin" aria-label="拖动旋转模型"></div>
+        <section id="itemInfo"></section>
+        <div id="shelf"><div id="shelfTitle"></div><div id="choices"></div></div>
+      </div>
+      <div id="hallToast" role="status" hidden></div>
+      <small id="noSave" role="alert" hidden>此浏览器无法保存进度，请开启本地存储。</small>
+    </div>
+    <div id="menu" hidden>
+      <header>
+        <button class="glass" id="toLobby"><svg><use href="#i-back"/></svg>返回大厅</button>
         <div class="tools">
           <button class="glass" id="helpBtn"><svg><use href="#i-guide"/></svg><span>操作指南</span></button>
           <button class="glass round" aria-label="切换音效" title="切换音效" id="soundBtn"><svg><use href="#i-sound"/></svg></button>
@@ -104,10 +189,15 @@
   <script src="tracks.js"></script>
   <script src="race.js"></script>
   <script src="vehicle.js"></script>
+  <script src="pilots.js"></script>
+  <script src="companions.js"></script>
+  <script src="collection.js"></script>
   <script src="scenery.js"></script>
   <script src="world.js"></script>
   <script src="view.js"></script>
+  <script src="showroom.js"></script>
   <script src="sound.js"></script>
+  <script src="lobby.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

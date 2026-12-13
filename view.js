@@ -79,14 +79,15 @@
   }
 
   class RaceView {
-    constructor(canvas,fx,paint) {
-      this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    constructor(canvas,fx,paint,variant=0,driver=0) {
+      this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
       this.renderer.outputColorSpace=T.SRGBColorSpace;
       this.camera=new T.PerspectiveCamera(46,1,.12,1000);
       this.fx=fx;
       this.ctx=fx.getContext('2d');
       this.time=0;
-      this.models=colors.map((hex,i)=>makeKart(T,i?hex:paint,i));
+      this.models=colors.map((hex,i)=>i?makeKart(T,hex,i,i):null);
+      this.setEquipment(paint,variant,driver);
       this.resize();
     }
     resize(){
@@ -96,10 +97,20 @@
       this.camera.updateProjectionMatrix();
       this.fx.width=innerWidth;this.fx.height=innerHeight;
     }
-    setPaint(paint) {
-      disposeTree(this.models[0]);
-      this.models[0]=makeKart(T,paint,0);
-      this.scene.add(this.models[0]);
+    setEquipment(paint,variant,driver) {
+      const code=[paint,variant,driver].join('-');
+      if(this.equipment===code)return;
+      this.equipment=code;
+      this.variant=variant; this.driver=driver;
+      if(this.models[0])disposeTree(this.models[0]);
+      const kart=this.models[0]=makeKart(T,paint,0,variant,driver);
+      if(driver>0){
+        const head=makePilotHead(T,driver);
+        head.rotation.y=Math.PI;
+        kart.userData.driverMount.add(head);
+        kart.userData.pilotHead=head;
+      }
+      if(this.scene)this.scene.add(kart);
     }
     setTrack(track) {
       if(this.scene) {
@@ -114,7 +125,7 @@
     }
     reset(){
       this.chaseYaw=null;this.fov=56;this.shake=0;
-      this.trails.clear();
+      this.trails?.clear();
       this.ctx.clearRect(0,0,innerWidth,innerHeight);
     }
     menu(dt) {
@@ -136,6 +147,7 @@
       hero.userData.shadow.rotation.x=-Math.PI/2;
       hero.userData.shadow.material.opacity=.78;
       hero.userData.update(dt,0,-.25,0,0,this.time);
+      hero.userData.pilotHead?.userData.update?.(this.time);
       this.render(null);
     }
     race(dt,race,far) {
@@ -153,6 +165,7 @@
         shadow.rotation.x=-Math.PI/2-(b.flying?b.pitch:0);
         shadow.material.opacity=.78/(1+.62*b.lift);
         model.userData.update(dt,b.speed,b.steer,b.slip/.65,burst(b),this.time);
+        model.userData.pilotHead?.userData.update?.(this.time);
       });
       this.trails.update(dt,p,this.models[0]);
       const a=r.yaw+.49*wrap(p.velocity-r.yaw)+.13*wrap(next.yaw-r.yaw)+.10*p.slip;
@@ -193,4 +206,5 @@
     }
   }
   window.RaceView=RaceView;
+  window.releaseModel=disposeTree;
 })(THREE);
