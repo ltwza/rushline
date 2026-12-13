@@ -121,6 +121,9 @@ kbd{font:700 1em var(--digits);border:1px solid #e9f4ff70;background:#263c56ab;b
 #content .row{display:flex;justify-content:space-between;gap:1em;align-items:center;padding:.4em 0;border-bottom:1px solid #ffffff1c}
 #content .switch,#content .second{border-radius:8px;padding:.6em 1em;font-weight:700;background:#ffffff14;border:1px solid #a9c6e054}
 #content .switch[aria-pressed=true]{color:var(--aqua);border-color:#32c7cc99}
+.difficultyRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6em 1em}
+#difficulty{flex:1 1 15em;max-width:19em;font-size:1em}
+#difficulty button{flex:1;width:auto}
 #steer{accent-color:var(--aqua);width:min(24vw,145px);vertical-align:middle;margin:0;touch-action:none}
 #steerValue{display:inline-block;width:3.45em;text-align:right;color:var(--aqua);font-family:var(--digits)}
 #content .primary{font-size:1.24em;margin-top:.25em}

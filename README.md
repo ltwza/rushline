@@ -22,6 +22,8 @@
 
 在选关页点击地图，或按 ← → 切换。每关跑两圈，可选与五名电脑车手竞速，或单人计时。浏览器在本地为每条赛道、每种模式分别保存最快总成绩。使用不同文件路径或浏览器时，记录可能不会互通。
 
+在「游戏设置」中可选择对手难度。默认的「自动」会根据当前赛道的竞速最佳成绩和生涯竞速胜率，在发车前确定对手水平。也可以固定为「标准」「高手」或「大师」。修改从下一场比赛或重新开始时生效，单人计时不受影响。电脑车起步先保持车道，随后会选择超车路线、利用加速带，在直路或出弯时释放氮气。
+
 | 按键 | 操作 |
 | --- | --- |
 | ↑ / ↓ | 加速 / 刹车，停车后继续按 ↓ 倒车 |
@@ -52,6 +54,6 @@
 - `lobby.js`、`lobby.css`、`showroom.js` 负责大厅和模型预览，`collection.js` 定义物品、价格、属性与金币结算。
 - `pilots.js` 和 `companions.js` 创建车手与宠物模型。`art/collection.webp` 是从这些模型与赛车渲染的缩略图集。
 
-修改源码后，使用 Node.js 执行 `node tests/race.cjs` 和 `node tests/collection.cjs` 验证比赛、车辆性能与存档逻辑，执行 `node build.cjs` 重新生成单文件版。运行游戏无需 Node.js。
+修改源码后，使用 Node.js 执行 `node tests/race.cjs`、`node tests/rivals.cjs` 和 `node tests/collection.cjs` 验证比赛、对手起步与难度、车辆性能和存档逻辑，执行 `node build.cjs` 重新生成单文件版。运行游戏无需 Node.js。
 
 大厅的[夜景背景](art/lobby.webp)由内置 ImageGen 生成，详见[背景生成记录](art/lobby-prompt.md)。

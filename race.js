@@ -5,10 +5,31 @@
   const damp=(a,b,k,t)=>a+(b-a)*(1-Math.exp(-k*t));
   const lanes=[-3.6,3.6,-3.6,3.6,-3.6,3.6];
   const names=['你','小满','星野','阿澈','Vivi','柠七'];
+  // The race director selects a pace once, before the lights go out.
+  // No speed adjustments based on the gap to the human during a race.
+  function rivalPace(t,{mode,best,stats={}}) {
+    const normal=45+t.id, expert=56+t.id*.5, master=65;
+    if(mode==='normal')return normal;
+    if(mode==='expert')return expert;
+    if(mode==='master')return master;
+    const count=Math.max(0,(stats.races||0)-(stats.solo||0));
+    const success=clamp((stats.wins||0)/Math.max(3,count),0,1);
+    const baseline=normal+success*(expert-normal);
+    if(!Number.isFinite(best)||best<=0)return baseline;
+    const average=t.length*t.laps/best;
+    // Approximate net gain over cruising speed on each circuit (m/s)
+    // from pads, cornering and nitro, measured over full two-lap runs.
+    const gain=[9.6,7.2,8.6,7.7,8.8][t.id]??8;
+    return clamp(average*(.93+.06*success)-gain,normal,master);
+  }
+  // Drivers vary in racing line, pace and reaction time.
+  const lines=[0,3.6,-3.5,.5,-1.8,1.75];
+  const deficits=[0,6,8.5,1.45,3.6,0];
+  const reactions=[0,.21,.18,.13,.12,.08];
 
   // Track coordinates describe position only. Steering and momentum use world angles.
   class Race {
-    constructor(track, solo, emit, ratings=[80,80,80,80,80]) {
+    constructor(track, solo, emit, ratings=[80,80,80,80,80], challenge={}) {
       this.track=track;
       this.emit=emit;
       // The same budget of five ratings is traded between disciplines.
@@ -20,11 +41,13 @@
       this.splits=[];
       this.finished=false;
       this.finishLine=track.length*track.laps;
+      this.pace=rivalPace(track,challenge);
       this.cars=Array.from({length:solo?1:6},(_,i)=>{
         const s=solo?-6:-6-Math.floor((5-i)/2)*8;
         const lane=solo?0:lanes[i], r=track.at(s);
         return {i,s,lane,speed:0,velocity:r.yaw,yaw:r.yaw,steer:0,slip:0,boost:0,mini:0,pad:0,
-          lift:0,vertical:0,pitch:0,flying:false,drift:0,think:i*.4,hit:0,name:names[i],finishTime:0};
+          lift:0,vertical:0,pitch:0,flying:false,drift:0,think:2.6+i*.22,hit:0,name:names[i],finishTime:0,
+          lateral:0,passing:-1,side:0,padUsed:track.pads.map(()=>-1)};
       });
       this.p=this.cars[0];
       this.nitro=0;
@@ -38,7 +61,6 @@
       this.landing=0;
       this.readyShift=true;
       this.resetWait=0;
-      this.padUsed=track.pads.map(()=>-1);
       this.cellUsed=track.cells.map(()=>-1);
       this.rank=solo?1:5;
     }
@@ -216,13 +238,7 @@
       }
       if(p.s>start) {
         const lap=Math.floor(p.s/t.length);
-        t.pads.forEach((s,i)=>{
-          if(!p.flying && this.padUsed[i]!==lap && Math.abs(p.s-lap*t.length-s)<4 && Math.abs(p.lane)<5.5) {
-            this.padUsed[i]=lap;
-            p.pad=1.05;
-            this.emit('spark','加速带');
-          }
-        });
+        this.checkPads(p);
         t.cells.forEach((s,i)=>{
           if(this.cellUsed[i]===lap || Math.abs(p.s-lap*t.length-s)>1.9) return;
           if(Math.abs(p.lane-cellLane(i))<2.45) {
@@ -233,31 +249,74 @@
         });
       }
     }
-    rival(b,dt) {
-      const t=this.track;
-      const k=t.curve(b.s+10,13);
-      const gap=clamp((this.p.s-b.s)/85,-1,1);
-      const pace=44.6+t.id*1.68+Math.sin(b.i*5.4)*3.25+gap*3.5;
-      const turn=Math.max(Math.abs(k),Math.abs(t.curve(b.s+32,12)));
-      if(this.time>b.think) {
-        b.think=this.time+5.5+Math.cos(b.s*3.23)*1.9;
-        if(this.time>3 && turn<.014) b.boost=1.7;
-      }
-      const target=pace+(b.boost>0?16:0)-clamp((turn-.012)*540,0,16);
-      if(this.time>.14+.065*b.i) b.speed+=clamp(target-b.speed,-22*dt,(18.5-.19*b.speed)*dt);
-      const old=b.lane;
-      let aim=Math.sin(b.s*.019+b.i*3.5)*3+clamp(k*136,-3,3);
-      if(b.s<28) aim=lanes[b.i];
-      for(const c of this.cars) {
-        if(c!==b && Math.abs(c.s-b.s)<9 && Math.abs(c.lane-b.lane)<3.2) {
-          aim+=(c.lane>b.lane?-4:4);
+    checkPads(b) {
+      if(b.flying || b.s<0 || Math.abs(b.lane)>=5.5)return;
+      const t=this.track, lap=Math.floor(b.s/t.length);
+      t.pads.forEach((s,i)=>{
+        if(b.padUsed[i]!==lap && Math.abs(b.s-lap*t.length-s)<4){
+          b.padUsed[i]=lap;
+          b.pad=1.05;
+          if(!b.i)this.emit('spark','加速带');
         }
+      });
+    }
+    racingLine(b,k) {
+      // Hold the grid lane until clear of the start, then blend into the line.
+      if(b.s<=30)return b.lane;
+      const open=clamp((b.s-30)/55,0,1);
+      const edge=this.track.width*.5-1.6;
+      let aim=lines[b.i]+clamp(k*178,-4,4);
+      // Only the trailing car initiates a pass. Commit to the same side
+      // until clear, including when the two cars are alongside each other.
+      let other=this.cars[b.passing];
+      if(other && (other.s-b.s < -6 || other.s-b.s > 26))other=undefined;
+      let nearest=other?other.s-b.s-4:18;
+      for(const c of this.cars){
+        const gap=c.s-b.s;
+        if(c.passing===b.i || gap<=0 || gap>=nearest || Math.abs(c.lane-b.lane)>3.4)continue;
+        other=c;nearest=gap;
       }
-      b.lane=damp(b.lane,clamp(aim,-t.width*.38,t.width*.38),1.7,dt);
-      b.s+=b.speed*dt/Math.max(.8,1-b.lane*k);
-      b.steer=clamp(k*44,-1,1);
-      b.slip=damp(b.slip,Math.abs(k)>.013?k*13:0,5,dt);
-      b.velocity=t.at(b.s).yaw+Math.atan2(b.lane-old,Math.max(.01,b.speed*dt));
+      if(other!==this.cars[b.passing]){
+        if(other){
+          b.side=Math.sign(b.lane-other.lane)||Math.sign(lanes[b.i]);
+          if(Math.abs(other.lane+3.3*b.side)>edge)b.side*=-1;
+        }
+        b.passing=other?other.i:-1;
+      }
+      if(other){
+        const clear=other.lane+other.lateral*.33+3.3*b.side;
+        aim=b.side>0?Math.max(aim,clear):Math.min(aim,clear);
+      }
+      return lanes[b.i]+(clamp(aim,-edge,edge)-lanes[b.i])*open;
+    }
+    rival(b,dt) {
+      if(this.time<reactions[b.i])return;
+      const t=this.track, k=t.curve(b.s+10,13), ahead=t.curve(b.s+34,15);
+      const turn=Math.max(Math.abs(k),Math.abs(ahead));
+      const pace=this.pace-deficits[b.i];
+      this.checkPads(b);
+      // Save nitro for open road or a corner exit.
+      if(this.time>b.think && b.pad<.3 && Math.abs(ahead)<.015 && turn<.023){
+        b.boost=2.35;
+        b.think=this.time+4.15+deficits[b.i]*.12+.4*Math.cos(b.s*.06+b.i);
+      }
+      const burst=(b.boost>0?18:0)+(b.pad>0?9:0);
+      const target=Math.min(88,pace+burst-clamp((turn-.012)*430,0,14));
+      const acceleration=(burst?39:24)-Math.min(12,b.speed*.2);
+      b.speed+=clamp(target-b.speed,-29*dt,acceleration*dt);
+
+      const aim=this.racingLine(b,k);
+      const limit=Math.min(7,b.speed*.14);
+      const lateral=clamp((aim-b.lane)*2.6,-limit,limit);
+      b.lateral+=clamp(lateral-b.lateral,-18*dt,18*dt);
+      const edge=t.width*.5-1.25;
+      b.lane=clamp(b.lane+b.lateral*dt,-edge,edge);
+      const forward=Math.sqrt(Math.max(0,b.speed*b.speed-b.lateral*b.lateral));
+      b.s+=forward*dt/Math.max(.8,1-b.lane*k);
+      const heading=Math.atan2(b.lateral,forward);
+      b.steer=damp(b.steer,clamp(k*44+heading*2,-1,1),9,dt);
+      b.slip=damp(b.slip,clamp(k*13,-.55,.55)*clamp((turn-.009)*130,0,1),5,dt);
+      b.velocity=t.at(b.s).yaw+heading;
       b.yaw=b.velocity+b.slip;
     }
     step(dt,keys,assist,sensitivity=1) {
@@ -272,11 +331,13 @@
         if(!b.i) this.player(dt,keys,assist,sensitivity);
         else {
           this.rival(b,dt);
-          if(Math.abs(b.s-this.p.s)<3.85 && Math.abs(b.lane-this.p.lane)<2.22 && Math.abs(b.lift-this.p.lift)<1.35 && !b.finishTime) {
-            const away=b.lane>=this.p.lane?1:-1, edge=this.track.width*.5-1.25;
-            const push=(2.22-Math.abs(b.lane-this.p.lane));
-            b.lane=clamp(b.lane+away*push*.72,-edge,edge);
-            this.p.lane=clamp(this.p.lane-away*push*.28,-edge,edge);
+          for(let i=0;i<b.i && !b.finishTime;i++){
+            const c=this.cars[i];
+            if(c.finishTime || Math.abs(b.s-c.s)>=3.85 || Math.abs(b.lane-c.lane)>=2.22 || Math.abs(b.lift-c.lift)>=1.35)continue;
+            const edge=this.track.width*.5-1.25, share=i ? .5 : .72;
+            const push=(b.lane>=c.lane?1:-1)*(2.22-Math.abs(b.lane-c.lane));
+            b.lane=clamp(b.lane+push*share,-edge,edge);
+            c.lane=clamp(c.lane-push*(1-share),-edge,edge);
           }
         }
         this.jump(b,from,dt);

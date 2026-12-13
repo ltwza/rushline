@@ -7,8 +7,10 @@ function timeText(n) {
   const ms=Math.round(n*1000);
   return pad2(Math.floor(ms/60000))+':'+pad2(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0');
 }
-const prefs={track:0,solo:false,sound:true,music:false,assist:true,far:false,steer:100,paint:0x00d8ec,records:{}};
+const difficulties={auto:'自动',normal:'标准',expert:'高手',master:'大师'};
+const prefs={track:0,solo:false,difficulty:'auto',sound:true,music:false,assist:true,far:false,steer:100,paint:0x00d8ec,records:{}};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('rushline.1')));}catch(e){}
+if(!Object.keys(difficulties).includes(prefs.difficulty))prefs.difficulty='auto';
 const garage=Collection.garage(prefs.garage);
 if(!prefs.garage)garage.paints[0]=prefs.paint;
 prefs.garage=garage;
@@ -134,7 +136,9 @@ function menu(){
 }
 function start(){
   tap();clearInput();hidePanel();
-  race=new Race(track,prefs.solo,emit,Collection.catalog.cars[garage.gear.cars].stats);
+  race=new Race(track,prefs.solo,emit,Collection.catalog.cars[garage.gear.cars].stats,{
+    mode:prefs.difficulty,best:prefs.records[track.id+'-race'],stats:garage.stats
+  });
   view.reset();
   mode='countdown';countdown=3;startAt=-1;accumulator=0;toast=0;
   $('notice').textContent='';$('spray').textContent='';
@@ -225,10 +229,20 @@ function settings(){
   tap();
   const list=[['sound','音效总开关'],['music','比赛音乐'],['assist','辅助回正'],['far','远距追车镜头']];
   const paints=[...new Set([Collection.catalog.cars[garage.gear.cars].paint,0x00d8ec,0xfe4f56,0xffae12,0x956aff,0x6ff749])];
-  panel('settings','游戏设置',list.map(([k,label])=>row(label,'<button class="switch" data-toggle="'+k+'" aria-pressed="'+prefs[k]+'">'+(prefs[k]?'开启':'关闭')+'</button>')).join('')+
+  panel('settings','游戏设置',
+    '<div class="difficultyRow"><span id="difficultyLabel">对手难度</span>'+
+    '<div class="modes" id="difficulty" role="group" aria-labelledby="difficultyLabel" aria-describedby="difficultyHint">'+
+    Object.entries(difficulties).map(([id,label])=>'<button data-difficulty="'+id+'" aria-pressed="'+(id===prefs.difficulty)+'">'+label+'</button>').join('')+
+    '</div></div><p id="difficultyHint">自动档根据本赛道竞速纪录和生涯胜率匹配对手。难度从下一局生效，不影响单人计时。</p>'+
+    list.map(([k,label])=>row(label,'<button class="switch" data-toggle="'+k+'" aria-pressed="'+prefs[k]+'">'+(prefs[k]?'开启':'关闭')+'</button>')).join('')+
     row('<label for="steer">转向灵敏度</label>','<input id="steer" type="range" min="80" max="120" step="5" value="'+prefs.steer+'"><output id="steerValue">'+prefs.steer+'%</output>')+
     row('车身配色','<span class="paints">'+paints.map((p,i)=>'<button data-paint="'+p+'" aria-label="'+(i?'车漆 '+i:'原厂色')+'" aria-pressed="'+(carPaint()===p)+'" style="--paint:#'+p.toString(16).padStart(6,'0')+'"></button>').join('')+'</span>')+
     '<p>辅助回正在松开方向键后帮助车头沿赛道摆正。关闭后可完全手动控制走线。</p>');
+  const choices=$('difficulty').querySelectorAll('button');
+  choices.forEach(b=>b.onclick=()=>{
+    tap();prefs.difficulty=b.dataset.difficulty;save();
+    choices.forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+  });
   $('steer').oninput=()=>{
     prefs.steer=Number($('steer').value);
     $('steerValue').value=prefs.steer+'%';
