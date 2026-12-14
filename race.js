@@ -16,10 +16,10 @@
     const success=clamp((stats.wins||0)/Math.max(3,count),0,1);
     const baseline=normal+success*(expert-normal);
     if(!Number.isFinite(best)||best<=0)return baseline;
-    const average=t.length*t.laps/best;
+    const average=(t.mainLength||t.length)*t.laps/best;
     // Approximate net gain over cruising speed on each circuit (m/s)
     // from pads, cornering and nitro, measured over full two-lap runs.
-    const gain=[9.6,7.2,8.6,7.7,8.8][t.id]??8;
+    const gain=[9.6,7.2,8.6,7.7,8.8,11.5,11.4,11.1][t.id]??8;
     return clamp(average*(.93+.06*success)-gain,normal,master);
   }
   // Drivers vary in racing line, pace and reaction time.
@@ -45,7 +45,7 @@
       this.cars=Array.from({length:solo?1:6},(_,i)=>{
         const s=solo?-6:-6-Math.floor((5-i)/2)*8;
         const lane=solo?0:lanes[i], r=track.at(s);
-        return {i,s,lane,speed:0,velocity:r.yaw,yaw:r.yaw,steer:0,slip:0,boost:0,mini:0,pad:0,
+        return {i,s,lane,branch:0,speed:0,velocity:r.yaw,yaw:r.yaw,steer:0,slip:0,boost:0,mini:0,pad:0,
           lift:0,vertical:0,pitch:0,flying:false,drift:0,think:2.6+i*.22,hit:0,name:names[i],finishTime:0,
           lateral:0,passing:-1,side:0,padUsed:track.pads.map(()=>-1)};
       });
@@ -78,7 +78,7 @@
       this.resetWait=1.2;
       const p=this.p;
       p.lane=0;
-      p.velocity=p.yaw=this.track.at(p.s).yaw;
+      p.velocity=p.yaw=this.track.at(p.s,p.branch).yaw;
       p.speed=clamp(p.speed*.58,0,22);
       p.slip=p.steer=p.drift=p.boost=p.mini=p.pad=this.sprays=this.driftTime=this.buffer=0;
       p.hit=.7;
@@ -155,8 +155,25 @@
         b.pitch=damp(b.pitch,0,22,dt);
       }
     }
+    // The two half-width lanes share one cross section at each end.
+    // Change lateral origin there, including when backing out of a fork.
+    route(b,from) {
+      const t=this.track;
+      if(!t.forks?.length)return;
+      const prev=t.forkAt(from),next=t.forkAt(b.s);
+      if(prev===next)return;
+      if(prev){
+        b.lane+=(b.branch||-prev.side)*t.width*.25;
+        b.branch=0;
+      }
+      if(next){
+        b.branch=b.lane*next.side>1e-6?next.side:0;
+        b.lane-=(b.branch||-next.side)*t.width*.25;
+      }
+      b.passing=-1;
+    }
     player(dt,k,assist,sensitivity) {
-      const p=this.p, t=this.track, r=t.at(p.s);
+      const p=this.p, t=this.track, r=t.at(p.s,p.branch);
       const dir=Number(!!k.right)-Number(!!k.left);
       const counter=p.drift && dir===-p.drift;
       this.resetWait-=dt;
@@ -220,10 +237,30 @@
       // Project the free displacement onto the local tangent and normal.
       const start=p.s;
       const yawDiff=p.velocity-r.yaw;
-      const ds=Math.cos(yawDiff)*p.speed*dt/Math.max(.58,1-p.lane*t.curve(p.s,2));
+      const ds=Math.cos(yawDiff)*p.speed*dt/(r.metric||1)/Math.max(.58,1-p.lane*t.curve(p.s,2,p.branch));
       p.s=Math.max(-44,p.s+ds);
       p.lane+=Math.sin(yawDiff)*p.speed*dt;
-      const edge=t.width/2-1.22;
+      this.route(p,start);
+      const fork=t.forks?.length&&t.forkAt(p.s);
+      const road=fork?t.at(p.s,p.branch):null;
+      const half=(road?.width||t.width)*.5;
+      let edge=half-1.22;
+      // Ease off the pointed divider as the road opens. Avoid treating
+      // a centre-line entry as a head-on impact with a guardrail.
+      const side=fork&&(p.branch||-fork.side);
+      if(fork && p.lane*side<0){
+        const d=p.s%t.length;
+        const into=p.speed<0?fork.end-d:d-fork.start;
+        if(into<46){
+          edge=half-1.22*clamp(into/16,0,1);
+          if(Math.abs(p.lane)>edge){
+            p.lane=-side*edge;
+            if(side*wrap(p.velocity-road.yaw)*p.speed<0){
+              p.velocity=road.yaw+side*.09*Math.sign(p.speed);
+            }
+          }
+        }
+      }
       if(Math.abs(p.lane)>edge) {
         const side=Math.sign(p.lane), impact=Math.abs(Math.sin(yawDiff));
         p.lane=side*(edge-.06);
@@ -240,7 +277,7 @@
         const lap=Math.floor(p.s/t.length);
         this.checkPads(p);
         t.cells.forEach((s,i)=>{
-          if(this.cellUsed[i]===lap || Math.abs(p.s-lap*t.length-s)>1.9) return;
+          if((t.cellRoutes?.[i]||0)!==p.branch || this.cellUsed[i]===lap || Math.abs(p.s-lap*t.length-s)>1.9) return;
           if(Math.abs(p.lane-cellLane(i))<2.45) {
             this.cellUsed[i]=lap;
             this.emit('pickup','拾取能量');
@@ -253,27 +290,27 @@
       if(b.flying || b.s<0 || Math.abs(b.lane)>=5.5)return;
       const t=this.track, lap=Math.floor(b.s/t.length);
       t.pads.forEach((s,i)=>{
-        if(b.padUsed[i]!==lap && Math.abs(b.s-lap*t.length-s)<4){
+        if((t.padRoutes?.[i]||0)===b.branch && b.padUsed[i]!==lap && Math.abs(b.s-lap*t.length-s)<4){
           b.padUsed[i]=lap;
-          b.pad=1.05;
+          b.pad=b.branch?1.35:1.05;
           if(!b.i)this.emit('spark','加速带');
         }
       });
     }
-    racingLine(b,k) {
+    racingLine(b,k,width) {
       // Hold the grid lane until clear of the start, then blend into the line.
       if(b.s<=30)return b.lane;
       const open=clamp((b.s-30)/55,0,1);
-      const edge=this.track.width*.5-1.6;
+      const edge=width*.5-1.6;
       let aim=lines[b.i]+clamp(k*178,-4,4);
       // Only the trailing car initiates a pass. Commit to the same side
       // until clear, including when the two cars are alongside each other.
       let other=this.cars[b.passing];
-      if(other && (other.finishTime || other.s-b.s < -6 || other.s-b.s > 26))other=undefined;
+      if(other && (other.finishTime || other.branch!==b.branch || other.s-b.s < -6 || other.s-b.s > 26))other=undefined;
       let nearest=other?other.s-b.s-4:18;
       for(const c of this.cars){
         const gap=c.s-b.s;
-        if(c.finishTime || c.passing===b.i || gap<=0 || gap>=nearest || Math.abs(c.lane-b.lane)>3.4)continue;
+        if(c.finishTime || c.branch!==b.branch || c.passing===b.i || gap<=0 || gap>=nearest || Math.abs(c.lane-b.lane)>3.4)continue;
         other=c;nearest=gap;
       }
       if(other!==this.cars[b.passing]){
@@ -287,11 +324,23 @@
         const clear=other.lane+other.lateral*.33+3.3*b.side;
         aim=b.side>0?Math.max(aim,clear):Math.min(aim,clear);
       }
+      const t=this.track;
+      if(t.forks?.length){
+        const s=b.s%t.length;
+        const gate=t.forks.find(f=>f.start>s && f.start-s<165);
+        if(gate){
+          // Commit early, alternating preferences between drivers and laps.
+          const side=(b.i+gate.index+Math.floor(b.s/t.length))%2?-gate.side:gate.side;
+          const line=side*t.width*.25+lines[b.i]*.5;
+          aim+=(line-aim)*clamp((165+s-gate.start)/108,0,1);
+        }
+      }
       return lanes[b.i]+(clamp(aim,-edge,edge)-lanes[b.i])*open;
     }
     rival(b,dt) {
       if(this.time<reactions[b.i])return;
-      const t=this.track, k=t.curve(b.s+10,13), ahead=t.curve(b.s+34,15);
+      const t=this.track, r=t.at(b.s,b.branch);
+      const k=t.curve(b.s+10,13,b.branch), ahead=t.curve(b.s+34,15,b.branch);
       const turn=Math.max(Math.abs(k),Math.abs(ahead));
       const pace=this.pace-deficits[b.i];
       this.checkPads(b);
@@ -305,18 +354,20 @@
       const acceleration=(burst?39:24)-Math.min(12,b.speed*.2);
       b.speed+=clamp(target-b.speed,-29*dt,acceleration*dt);
 
-      const aim=this.racingLine(b,k);
+      const aim=this.racingLine(b,k,r.width||t.width);
       const limit=Math.min(7,b.speed*.14);
       const lateral=clamp((aim-b.lane)*2.6,-limit,limit);
       b.lateral+=clamp(lateral-b.lateral,-18*dt,18*dt);
-      const edge=t.width*.5-1.25;
+      const edge=(r.width||t.width)*.5-1.25;
       b.lane=clamp(b.lane+b.lateral*dt,-edge,edge);
       const forward=Math.sqrt(Math.max(0,b.speed*b.speed-b.lateral*b.lateral));
-      b.s+=forward*dt/Math.max(.8,1-b.lane*k);
+      const start=b.s;
+      b.s+=forward*dt/(r.metric||1)/Math.max(.8,1-b.lane*k);
+      this.route(b,start);
       const heading=Math.atan2(b.lateral,forward);
       b.steer=damp(b.steer,clamp(k*44+heading*2,-1,1),9,dt);
       b.slip=damp(b.slip,clamp(k*13,-.55,.55)*clamp((turn-.009)*130,0,1),5,dt);
-      b.velocity=t.at(b.s).yaw+heading;
+      b.velocity=t.at(b.s,b.branch).yaw+heading;
       b.yaw=b.velocity+b.slip;
     }
     // Run the remaining drivers to the line offscreen. Freeze the player's
@@ -343,8 +394,10 @@
           this.rival(b,dt);
           for(let i=0;i<b.i && !b.finishTime;i++){
             const c=this.cars[i];
-            if(c.finishTime || Math.abs(b.s-c.s)>=3.85 || Math.abs(b.lane-c.lane)>=2.22 || Math.abs(b.lift-c.lift)>=1.35)continue;
-            const edge=this.track.width*.5-1.25, share=i ? .5 : .72;
+            if(c.finishTime || b.branch!==c.branch || Math.abs(b.s-c.s)>=3.85 || Math.abs(b.lane-c.lane)>=2.22 || Math.abs(b.lift-c.lift)>=1.35)continue;
+            const t=this.track;
+            if(t.forks?.length && t.forkAt(b.s)!==t.forkAt(c.s))continue;
+            const edge=(t.at(b.s,b.branch).width||t.width)*.5-1.25, share=i ? .5 : .72;
             const push=(b.lane>=c.lane?1:-1)*(2.22-Math.abs(b.lane-c.lane));
             b.lane=clamp(b.lane+push*share,-edge,edge);
             c.lane=clamp(c.lane-push*(1-share),-edge,edge);

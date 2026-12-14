@@ -36,19 +36,22 @@
       for(let x=-24;x<W+64;x+=32)points.push(x,y-h*(.38*sin(x/257+y)+.26*sin(x/95)+rand(.29,.54)));
       shape(color,[...points,W,H]);
     }
-    const sunset=id===2,night=id===4;
+    const sunset=id===2||id===6,night=id===4||id===7;
     const palette=[
       ['#1262dc','#2cb6ff','#9bf4ff','#fffdd7'],
       ['#7068db','#a5aefe','#ffdeeb','#fff9dc'],
       ['#5130ab','#df5e98','#ff995c','#ffeb9a'],
       ['#2651bf','#369eff','#b1faff','#fffde6'],
-      ['#0e0640','#352084','#8544ca','#ff90ce']
+      ['#0e0640','#352084','#8544ca','#ff90ce'],
+      ['#007abd','#39c7ff','#a8f5ff','#fffcba'],
+      ['#432880','#db5e7a','#ff994c','#ffe38b'],
+      ['#040e35','#123370','#4466b4','#84edff']
     ][id];
     rect(gradient(0,sea,...palette),0,0,W,H);
-    const sx=[1140,895,1110,865,1140][id],sy=[187,265,306,203,211][id],sr=[42,90,105,52,79][id];
-    glow(sx,sy,480,night?'#6864ff':sunset?'#ffca57':'#fffdebda');
-    glow(sx,sy,2*sr,night?'#f2b6ff':'#fffbd8');
-    oval(gradient(sy-sr,sr*2,'#ffffff',sunset?'#ffdf80':night?'#fa98ec':'#fffed8'),sx,sy,sr);
+    const sx=[1140,895,1110,865,1140,982,944,1080][id],sy=[187,265,306,203,211,118,216,156][id],sr=[42,90,105,52,79,49,110,62][id];
+    glow(sx,sy,480,id===7?'#2cb0e5':night?'#6864ff':sunset?'#ffca57':'#fffdebda');
+    glow(sx,sy,2*sr,id===7?'#b1f5ff':night?'#f2b6ff':'#fffbd8');
+    oval(gradient(sy-sr,sr*2,'#ffffff',sunset?'#ffdf80':id===7?'#99e2ff':night?'#fa98ec':'#fffed8'),sx,sy,sr);
     if(night){
       for(let i=0;i<550;i++)oval('#fcffffaf',rand(0,W),rand(0,470),rand(.3,1.75));
       for(let i=0;i<32;i++)spark(rand(0,W),rand(0,450),rand(3,10));
@@ -59,7 +62,8 @@
       }
     }
     // Rim-lit cumulus banks and thin streamers above the horizon.
-    const cloud=[['#fff','#bdeaff'],['#fff8ff','#e7c8f7'],['#ffdd98','#e66992'],['#fff','#b3d9ff'],['#ee7cce','#6145c7']][id];
+    const cloud=[['#fff','#bdeaff'],['#fff8ff','#e7c8f7'],['#ffdd98','#e66992'],['#fff','#b3d9ff'],['#ee7cce','#6145c7'],
+      ['#fff','#c0f3ff'],['#ffde80','#ed6579'],['#7df0ff','#62b6ff']][id];
     for(let i=0;i<19;i++){
       const x=rand(0,W),y=rand(255,590),r=rand(52,150);
       c.globalAlpha=night ? .3 : .73;
@@ -324,7 +328,202 @@
         glow(x,373,41,'#62ebff');spark(x,373,19);
       }
     }
-    [bay,sakura,canyon,winter,circuit][id]();
+    function meadow(){
+      // A village along the ridge, above ribbons of flowers in the polders.
+      hills(518,98,'#88dcdc');hills(558,89,'#50b997');
+      const ridge=x=>523+22*cos(x/117)+5*sin(x/71);
+      const field=[0,H];
+      for(let x=0;x<W+20;x+=20)field.push(x,ridge(x));
+      shape('#51b659',[...field,W,H]);
+      for(let i=0;i<52;i++){
+        const x=rand(0,W),y=ridge(x)-8,r=rand(20,46);
+        oval('#268664',x,y,r*.7,r);
+        oval('#66bd51',x+4,y-r*.23,r*.61,r*.78);
+        if(i%2){
+          c.save();c.translate(x+42,ridge(x+42)+8);c.scale(r/38,r/38);
+          rect('#f8e6ae',-29,-52,68,52);
+          shape('#fff6d0',[-29,0,-29,-52,0,-81,26,-52,26,0]);
+          shape(pick(['#ef5b48','#267885','#ef9850']),[-36,-48,-4,-86,26,-86,52,-48,28,-48,-2,-76,-26,-48]);
+          for(let j=-1;j<=1;j++)rect('#397179',j*18-7,-37,9,j===0?37:17);
+          c.restore();
+        }
+      }
+      hills(593,63,'#98d749');hills(650,63,'#79c448');
+      for(const [x,y,k,angle] of [[780,370,.51,.34],[1803,290,.91,.21],[165,295,1.09,.67],[1231,240,1.17,.55]]){
+        c.save();c.translate(x,y);c.scale(k,k);
+        shape('#fff9db',[-95,326,-48,0,48,0,95,326]);
+        shape('#e9ac85',[-95,326,-48,0,-24,0,-53,326]);
+        shape('#f05443',[-74,0,-26,-43,24,-43,76,0]);
+        rect('#673d48',-75,0,150,9);
+        for(const h of [61,122,228,301]){
+          oval('#146083',0,h,12,15);
+          rect('#146083',-12,h,24,24);
+          rect('#ffdb86',-2,h-13,4,37);rect('#ffdb86',-11,h,22,4);
+        }
+        for(let i=-4;i<=4;i++){
+          rect('#693f48',i*23-3,159,6,34);
+          shape('#964439',[i*23,189,i*18,216],5);
+        }
+        rect('#a64439',-100,155,200,6);
+        rect('#6b3c47',-101,185,202,12);
+        c.rotate(angle);
+        for(let i=0;i<4;i++){
+          c.rotate(PI/2);
+          rect('#704349',-5,-171,10,172);
+          shape('#fffde7',[4,-166,33,-166,21,-38,5,-38]);
+          for(let j=0;j<8;j++)rect('#c88551',4,-166+16*j,29-j*1.48,2);
+          shape('#bb4e40',[32,-166,21,-37],4);
+        }
+        oval('#92393b',0,0,17);oval('#ffca62',0,0,11);oval('#fff8cf',3,-3,5);
+        c.restore();
+      }
+      hills(646,34,'#469b43');
+      const colors=['#f84b63','#ffbb1f','#bc5fd7','#ff794f','#fff5b2','#ff427a'];
+      for(let i=-15;i<=14;i++){
+        const x=874+i*74;
+        shape(colors[(i+18)%6],[x,625,x+70,625,1210+284*i,H,955+284*i,H]);
+      }
+      for(let i=0;i<1800;i++){
+        const y=rand(627,873),t=(y-625)/(H-625),j=Math.floor(rand(-12,18));
+        const x=874+81*t+(j+rand(.03,.9))*(74+210*t);
+        oval('#fff9b87a',x,y,2+16*t,1+9*t);
+      }
+      for(let i=0;i<195;i++){
+        const x=rand(0,W),y=rand(712,955);
+        shape('#167967',[x,y+82,x-20,y+21,x-4,y+45,x,y,x+6,y+41,x+25,y+12,x+8,y+82]);
+        const color=pick(colors);
+        for(let j=-1;j<=1;j++)oval(color,x+j*8,y,9,15,.34*j);
+        oval('#ffffff89',x+7,y-3,3,9,.36);
+      }
+    }
+    function harbor(){
+      hills(530,89,'#d48189');hills(556,74,'#9f5f84');
+      for(let x=0;x<W;x+=28){
+        const h=rand(16,91);
+        rect('#7a4d7e',x,sea-h-62,rand(38,85),h+68);
+      }
+      const cable=x=>211+225*(1-((x-768)/490)**2);
+      for(let i=0;i<=54;i++){
+        const x=278+i*18;
+        shape('#932745',[x,cable(x),x,491],3);
+        shape('#c9303d',[x,cable(x),x+18,cable(x+18)],9);
+      }
+      shape('#962449',[-32,413,278,210],7);
+      shape('#962449',[1258,210,1391,312,1770,426],7);
+      for(const x of [278,1258]){
+        for(let j=0;j<6;j++){
+          const y=j*68+202;
+          rect('#cd263b',x-36,y,72,14);
+          shape('#b42c44',[x-33,y+66,x+36,y+11],6);
+        }
+        for(const s of [-1,1]){
+          const u=x+36*s;
+          shape('#bc2544',[u-20,662,u-12,178,u+12,178,u+20,662]);
+          rect('#ff7141',u-8,178,8,484);
+          rect('#7a2648',u-16,189,31,11);
+          rect('#ffc452',u-4,164,8,15);glow(u,161,24,'#fff3ac');spark(u,161,10);
+        }
+      }
+      rect('#671f48',0,480,W,33);
+      rect('#ff5436',0,481,W,10);
+      for(let x=0;x<W;x+=24)rect('#ffda8c',x,478,7,4);
+      water('#4861a4','#092355');
+      for(let i=0;i<130;i++)oval('#ffb64ab0',sx+rand(-170,168),rand(sea,904),rand(4,35),1.6);
+      // Container cranes, complete with working rail, cable and suspended spreader.
+      for(const [x,y,k] of [[1860,669,1.67],[1559,673,1.03],[120,673,1.18],[527,667,.72]]){
+        c.save();c.translate(x,y);c.scale(k,k);
+        for(const s of [-1,1]){
+          shape('#363154',[67*s,0,40*s,-131,26*s,-236],15);
+          shape('#eb7254',[65*s-4,0,40*s-4,-131,23*s-4,-236],5);
+          rect('#211e43',67*s-21,-9,42,10);
+        }
+        shape('#433158',[-123,-156,-26,-236,25,-236,185,-156],4);
+        shape('#433158',[-14,-232,82,-156],4);
+        rect('#4e3552',-126,-160,318,17);rect('#fa7b4e',-126,-160,317,6);
+        rect('#353058',-111,-188,55,28);
+        rect('#87405a',48,-145,31,25);rect('#ffe05d',53,-141,22,12);
+        for(const dx of [120,143])rect('#432d52',dx,-146,2,73);
+        rect('#332452',105,-76,52,9);
+        c.restore();
+      }
+      for(const [x,y,k] of [[1102,718,1.23],[1613,817,2.1],[34,748,.95]]){
+        c.save();c.translate(x,y);c.scale(k,k);
+        oval('#15194984',0,6,204,10);
+        shape('#1b2b58',[-185,-46,186,-46,151,0,-159,0]);
+        shape('#ce384a',[-165,-10,159,-10,151,0,-159,0]);
+        rect('#ffddb3',-143,-98,53,55);rect('#825264',-134,-84,33,9);
+        rect('#36325c',-121,-123,9,26);rect('#fe8f42',-122,-123,13,6);
+        for(let i=0;i<5;i++)for(let j=0;j<(i%2?2:3);j++)
+          rect(pick(['#f36442','#307a97','#ffbe57','#4f4565']),-84+i*47,-67-j*20,44,19);
+        for(let i=0;i<14;i++)rect('#fff4a1',i*21-147,-38,7,4);
+        c.restore();
+      }
+      for(let i=0;i<11;i++){
+        const x=rand(732,1142),y=rand(82,248),r=rand(6,14);
+        shape('#53365d',[x-r*2,y,x-r*.86,y,x,y+.5*r,x+.82*r,y-r*.65,x+2*r,y-r*.89,x,y+r]);
+      }
+    }
+    function skyway(){
+      c.save();
+      c.globalCompositeOperation='screen';
+      // Curved auroral curtains, with a bright lower rim and a feathered upper edge.
+      for(let j=0;j<3;j++){
+        for(let x=0;x<W;x+=4){
+          const y=138+j*78+78*cos(x/193+j*.61)+35*sin(x/88+j*.42);
+          const h=rand(136,222)+44*sin(x/143);
+          const g=gradient(y-h,h,'#02408000',j===1?'#904bff4d':'#00efaf5d',j===1?'#de93ff':'#56ffbe');
+          const slant=14+sin(x/486)*43;
+          c.globalAlpha=(.52+.42*cos(x/398+j*1.44))*rand(.59,1);
+          shape(g,[x,y,x+5,y,x+5+slant,y-h,x+slant,y-h]);
+        }
+      }
+      c.restore();
+      hills(671,132,'#6a99e2');
+      for(const [x,y,w] of [[90,469,490],[566,401,474],[1188,495,620],[1782,390,450]])
+        peak(x,y,w,757-y,'#5877b9','#35599f','#afe6f9');
+      hills(798,122,'#294795');
+      function orbit(x,y,r,a,color){
+        c.lineWidth=4;c.strokeStyle=color;c.beginPath();
+        c.ellipse(x,y,r,r*.23,a,0,2*PI);c.stroke();
+      }
+      for(const [x,y,k] of [[425,401,.6],[880,317,.38],[1940,442,1.45],[136,345,1.09],[1250,310,1.05]]){
+        c.save();c.translate(x,y);c.scale(k,k);
+        const ice=gradient(0,190,'#596ecf','#28499a','#28e6ff');
+        shape(ice,[-143,-4,134,-6,84,78,47,63,9,181,-49,85,-102,89]);
+        shape('#76c1fa',[-132,0,-70,2,-51,81,-101,88]);
+        shape('#482c97',[0,9,99,0,45,59,8,171]);
+        oval('#8bf8ff',0,0,144,22);
+        oval('#e2ffff',0,-8,136,17);
+        for(const s of [-1,1]){
+          const v=89*s,h=s<0?95:49;
+          shape('#2b7bea',[v-22,-4,v-29,-h*.61,v,-h,v+21,-h*.66,v+10,-3]);
+          shape('#77ffeb',[v,-h,v+21,-h*.66,v+10,-3]);
+          shape('#cafbff',[v-28,-h*.62,v,-h,v-8,-h*.61]);
+        }
+        orbit(0,89,112,-.11,'#9cd4ff');
+        orbit(0,98,92,-.11,'#4fffda');
+        glow(-110,101,31,'#5df7ff');spark(-110,101,12);
+        if(x===1250||x===475||x===1940){
+          // Observatory dome with telescope barrel.
+          oval('#13235a',-3,-60,58);
+          oval('#80d7f9',-13,-71,48);
+          rect('#233b88',-64,-69,128,63);
+          rect('#88e7ff',-71,-71,142,8);rect('#60ffff',-65,-15,130,6);
+          for(let v=-54;v<62;v+=22)rect('#7bfff7',v,-51,13,15);
+          shape('#25236b',[-10,-88,-75,-156],28);
+          shape('#83f4ff',[-17,-81,-82,-149],6);
+          shape('#332866',[-68,-149,-81,-162],45);
+          shape('#55ffdf',[-88,-169,-83,-164],45);
+        }else{
+          shape('#bedaff',[-34,0,3,-189,35,0]);shape('#164685',[3,-189,36,0,10,0]);
+          for(let j=0;j<2;j++)orbit(0,-115-j*31,61-j*13,-.33,'#6bffff');
+          glow(3,-194,62,'#52ffe5');spark(3,-194,24);
+        }
+        c.restore();
+      }
+      for(let i=0;i<129;i++)spark(rand(0,W),rand(150,742),rand(1,6),'#e5ffffc7');
+    }
+    [bay,sakura,canyon,winter,circuit,meadow,harbor,skyway][id]();
     glow(710,481,574,night?'#985bff55':sunset?'#ffbd7a40':'#e5faff44');
     return canvas;
   };

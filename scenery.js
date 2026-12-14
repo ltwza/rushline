@@ -113,14 +113,31 @@
     const L = track.length, half = track.width/2;
     const nRoad = Math.ceil(L/5);
     const road = Array.from({length:nRoad}, (_, i) => track.at(i*L/nRoad));
+    // A bridge that looks clear from the main line can still hit a branch.
+    // Bin both alignments in plan view for the many roadside placement tests.
+    const forks = track.forks || [];
+    const bins = new Map();
+    const bin = (i,j) => i*65536+j;
+    function indexPoint(p) {
+      const key = bin(floor(p.x/48),floor(p.z/48));
+      if (!bins.has(key)) bins.set(key,[]);
+      bins.get(key).push(p);
+    }
+    road.forEach(indexPoint);
+    for (const f of forks)
+      for (let d=f.start;d<=f.end;d+=3) indexPoint(track.at(d,f.side));
     const start = road[0];
     const horizon = atan2(start.rz, start.rx);
     function sideOf(p, off) {
       return {x:p.x+p.rx*off, z:p.z+p.rz*off};
     }
     function clearRoad(x, z, radius) {
-      const r2 = (half+radius+1.3)**2;
-      for (const p of road) if ((p.x-x)**2 + (p.z-z)**2 < r2) return false;
+      const r = half+radius+1.3;
+      for(let i=floor((x-r)/48);i<=floor((x+r)/48);i++)
+        for(let j=floor((z-r)/48);j<=floor((z+r)/48);j++){
+          const area=bins.get(bin(i,j));
+          if(area)for(const p of area) if ((p.x-x)**2 + (p.z-z)**2 < r*r) return false;
+        }
       return true;
     }
     const spots = [];
@@ -130,8 +147,8 @@
       spots.push({x,z,r});
       return true;
     }
-    function place(distance, side, dist, radius, build, facing = null) {
-      const p = track.at(distance), {x,z} = sideOf(p, dist*side);
+    function place(distance, side, dist, radius, build, facing = null, routeSide) {
+      const p = track.at(distance,routeSide), {x,z} = sideOf(p, dist*side);
       if (!reserve(x,z,radius)) return false;
       frame(x, p.y-1.1, z, facing ?? atan2(-p.tz*side,-p.tx*side));
       build(p.y+3.15, p, side);
@@ -146,9 +163,9 @@
         }
       }
     }
-    const turf = [0x8bce51,0x9cc664,0xe8a45a,0xf4fcff,0x344169][id];
-    const earth = [0xf4d598,0x8d8790,0xb65c39,0xa4c2df,0x182649][id];
-    const stone = [0xa8876f,0x6c6470,0x893d37,0x778db6,0x151c39][id];
+    const turf = [0x8bce51,0x9cc664,0xe8a45a,0xf4fcff,0x344169,0x7fd54a,0x788296,0xe0fffc][id];
+    const earth = [0xf4d598,0x8d8790,0xb65c39,0xa4c2df,0x182649,0x57b35b,0x485676,0x44b4ef][id];
+    const stone = [0xa8876f,0x6c6470,0x893d37,0x778db6,0x151c39,0x7e945c,0x273a61,0x263d9b][id];
     function island(depth, w, d = w*.9, top = turf) {
       const n = w > 12 ? 10 : 7;
       tower(0,-depth,0,w*1.2,w*.94,depth-.45,stone,n,d/w,false);
@@ -166,22 +183,23 @@
     // Bridge openings punctuate the solid embankments. Each side is
     // clipped to the nearest other section of the course before extrusion.
     function shoreProfile(i,s) {
-      const p = road[i], phase = i/nRoad*tau;
-      let w = [9,16,13,17,3][id] + 5*sin(phase*9+s*3) + 3*cos(phase*21 + s);
+      const p = id===5 ? track.at(i*L/nRoad,s) : road[i], phase = i/nRoad*tau;
+      const edge = (p.width || track.width)*.5;
+      let w = [9,16,13,17,3,13][id] + 5*sin(phase*9+s*3) + 3*cos(phase*21 + s);
       if ((id === 0 && sin(phase*5-s) < -.45 && i*5 > 65) || id === 4) w = .2;
       w = max(.2,w);
       for (let d = 3; d < w; d += 2) {
-        const q = sideOf(p,(half+d)*s);
+        const q = sideOf(p,(edge+d)*s);
         if (!clearRoad(q.x,q.z,0)) {w = max(.2,d-3); break;}
       }
       function point(dx, y) {
-        const q = sideOf(p,(half + dx)*s);
+        const q = sideOf(p,(edge + dx)*s);
         return [q.x,y,q.z];
       }
       return [point(-.5,p.y-.27),point(w*.81,p.y-.68),point(w*.86,p.y-1.1),
         point(w,p.y-2.45),point(w*.94,-4.4)];
     }
-    for (const s of [-1,1]) {
+    if (id<6) for (const s of [-1,1]) {
       const sections = road.map((_,i)=>shoreProfile(i,s));
       for (let i = 0; i < nRoad; i++) {
         const a = sections[i], b = sections[(i+1)%nRoad];
@@ -688,6 +706,408 @@
       for (let i=0;i<n;i++)
         tri(b[i],[dx,h-depth,0],b[(i+1)%n],snowy?0xf2f5ff:id===1?0x9d86b7:0x72b565);
     }
+    // On the long courses, take the outer verge on each side of a split.
+    // Trees, buildings and islands therefore follow either driving choice.
+    function verges(from, spacing, build) {
+      for(let d=from; d<L; d+=spacing*rnd(.81,1.19))
+        for(const side of [-1,1]) build(d,side,(dist,r,fn,angle=null)=>
+          place(d,side,dist,r,fn,angle,side));
+    }
+    function openSpan(a,b) {
+      if (b>L-28 || forks.some(f => a<f.end+22 && b>f.start-22)) return false;
+      return !track.jumps.some(d=>a<d+75 && b>d-20);
+    }
+    function windmill(depth) {
+      const timber=0x683636, roof=0xbc3641;
+      island(depth,16,15);
+      tower(0,0,0,7,5.3,7,0xb56142,12);
+      tower(0,7,0,5.3,3.6,12,white,12);
+      tower(0,18.7,0,4.7,4.7,.7,timber,12);
+      tower(0,19.4,0,4.8,3.6,3.2,roof,12);
+      tower(0,22.6,0,3.6,0,2.1,red,12);
+      tower(0,24.7,0,.38,0,2,gold);
+      tower(0,7,0,6.4,7,.6,timber,12);
+      tower(0,8.75,0,7,7,.17,white,12,1,false);
+      for(let j=0;j<12;j++){
+        const a=tau*j/12;
+        beam(circle(0,7.2,0,7,a),circle(0,9,0,7,a),.12,white);
+        beam(circle(0,4,0,6,a),circle(0,7,0,6.95,a),.21,timber);
+        if(j%2)beam(circle(0,10,0,4.75,a),circle(0,12.5,0,4.55,a),.93,0x213d5a);
+      }
+      box(0,2.15,6.34,2.7,4.3,1.21,timber);
+      beam([0,19,3],[0,19,6.5],1,timber,.95,8);
+      const x=ox-v*6.6, y=oy+19, z=oz+u*6.6, yaw=-atan2(v,u);
+      frame(0,0,0,0,true);
+      for(let i=0;i<4;i++){
+        const a=PI*i/2;
+        const sail=(r,w,d=0)=>[cos(a)*r-sin(a)*w,sin(a)*r+cos(a)*w,d];
+        beam(sail(0,0),sail(15,0),.44,timber,.26);
+        quad(sail(3,0),sail(15,0),sail(15,3.25),sail(3,1.5),0xfff6d7);
+        quad(sail(13.2,0,.06),sail(14.5,0,.06),sail(14.5,3.17,.06),sail(13.2,2.98,.06),red);
+        beam(sail(3,1.5),sail(15,3.25),.15,timber);
+        for(let j=3;j<=15;j+=3)beam(sail(j,0,.08),sail(j,1.5+(j-3)*.146,.08),.1,timber);
+      }
+      lump(0,0,0,1.32,1.32,1.38,gold);
+      const fan=bake(solid,paint),phase=rnd(.32,.92);
+      fan.position.set(x,y,z);
+      fan.rotation.order='YZX';
+      fan.rotation.y=yaw;
+      scene.add(fan);
+      motions.push(t=>{fan.rotation.z=phase+t*.37;});
+    }
+    function poplar(x,z,h){
+      tower(x,0,z,.36,.3,h*.46,0x714639,5);
+      lump(x,h*.59,z,h*.17,h*.55,h*.17,pick([0x58b544,0x96ce3e,0x339447]),5);
+    }
+    function village(depth){
+      island(depth,19,13);
+      for(const x of [-9,0,9]){
+        const color=pick([0xffd590,0xb8f3ff,0xffede1]),h=rnd(6,9);
+        box(x,h/2,0,8,h,10,color);
+        for(const k of [-1,1]){
+          tri([x-4,h,k*5],[x,h+5,k*5],[x+4,h,k*5],color);
+          quad([x,h+5,-5.6],[x,h+5,5.6],[x+4.6*k,h-.6,5.6],[x+4.6*k,h-.6,-5.6],k===1?0xcf4133:0xec6242);
+          beam([x,h+5,5.6],[x+4.6*k,h-.6,5.6],.27,white);
+          box(x+k*2.35,h*.57,5,1.55,2.4,.19,0x246282);
+          box(x+k*2.35,h*.57-1.28,5.1,1.86,.31,.45,red);
+        }
+        box(x+2.2,h+3,-2,1.17,3,1.19,0x8e5345);
+        box(x,1.95,5,1.93,3.9,.2,0x24577a);
+        box(x,h+1.3,5,1.66,1.66,.17,0x254a63);
+      }
+    }
+    function tulips(depth){
+      // Raked flower beds keep their stripes visible from a low chase camera.
+      const beds=[0xff3955,0xffc524,0xff66ab,0xc572ff,0xff8b2f,0xfff8bb];
+      const k=floor(rnd(0,beds.length)), point=(x,j)=>[x,1.36+j*.78,8-j*3.25];
+      const foot=[[-13,-depth,10],[13,-depth,10],[13,-depth,-10],[-13,-depth,-10]];
+      band(foot,[point(-11,0),point(11,0),point(11,5),point(-11,5)],earth);
+      for(let i=0;i<5;i++){
+        const color=beds[(k+i)%beds.length];
+        quad(point(-11,i),point(-11,i+1),point(11,i+1),point(11,i),0x6fb938);
+        quad(point(-11,i+.13),point(-11,i+.92),point(11,i+.92),point(11,i+.13),color);
+        for(let j=0;j<9;j++){
+          const [x,y,z]=point(-10+2.48*j+rnd(-.28,.28),i+.4);
+          const top=y+rnd(.7,1.3);
+          tri([x,y-.2,z],[x-.87,top,z],[x+.87,top,z],color);
+          tri([x-.77,top+.26,z],[x+.64,top+.38,z],[x,top-.49,z+.61],color);
+        }
+      }
+      if(rnd()<.38) {
+        for(const x of [-10,-5,0,5,10])box(x,1.43,8.27,.37,2.76,.37,white);
+        for(const h of [1.34,2.26])box(0,h,8.5,21,.32,.29,white);
+      }
+    }
+    function meadow(){
+      landmark(81,-1,37,17,windmill);
+      landmark(139,1,51,17,windmill);
+      landmark(87,1,55,20,village);
+      for(const d of [37,69,101,133,164,195])for(const s of [-1,1])
+        place(d,s,half+16,14,tulips);
+      verges(218,309,(d,s,put)=>{
+        if(rnd()<.72)put(rnd(43,85),17,windmill);
+        else put(rnd(58,95),20,village);
+      });
+      verges(187,31,(d,s,put)=>{
+        if (rnd()<.65 && put(half+16,14,tulips))return;
+        put(half+9,7,depth=>{
+          island(depth,7);
+          poplar(-2,1,rnd(8,15));
+          poplar(2.4,-1,rnd(5,11));
+          lump(1,1.2,2,2.9,1.96,2.46,0x83cb47);
+        });
+      });
+      verges(40,74,(d,s,put)=>{
+        if(rnd()<.25)put(rnd(50,90),20,village);
+        const w=rnd(30,64);
+        put(rnd(110,210),w,depth=>{
+          const h=rnd(18,68);
+          tower(0,-depth,0,w,w*.79,h*.5,0x459c62,12,.94,false);
+          tower(0,-depth+h*.5,0,w*.79,w*.43,h*.34,0x6fc74a,12,.94,false);
+          tower(0,-depth+h*.84,0,w*.43,0,h*.16,0x9ed54b,12,.94);
+        });
+      });
+      for(let d=132;d<L;d+=rnd(385,575)){
+        const p=track.at(d), q=sideOf(p,d===132?-12:rnd(-90,90));
+        balloon(q.x,p.y+rnd(28,42),q.z,rnd(6,10),pick(candy));
+      }
+    }
+    function suspensionBridge(start){
+      const truss=0xe13528, accent=-0xffdc7f, steel=0x9f2435, w=half+4.55;
+      // Side spans drop to the deck. Sample the cables along the alignment so
+      // even the curved approach to the harbour has no straight cable cuts.
+      const spans=[[0,42,2,32,4],[42,138,32,32,21],[138,180,32,2,4]];
+      for(const [a,b,y0,y1,sag] of spans){
+        const n=Math.round((b-a)/7);
+        for(const s of [-1,1]){
+          let last;
+          for(let i=0;i<=n;i++){
+            const t=i/n, p=track.at(start+a+(b-a)*t);
+            const q=sideOf(p,w*s),h=y0+(y1-y0)*t-4*sag*t*(1-t);
+            frame(q.x,p.y,q.z);
+            if((a===0 && i===0)||(b===180 && i===n)){
+              box(0,-p.y*.5-.55,0,3.95,p.y+6.9,4.36,0x38466a);
+              box(0,2.86,0,4.15,.47,4.56,truss);
+            }
+            if(last){
+              beam([last.x-q.x,last.y-p.y,last.z-q.z],[0,h,0],.52,truss);
+              const deck=(pos,off,y)=>{
+                const a=sideOf(pos,off*s);
+                return [a.x-q.x,pos.y-p.y+y,a.z-q.z];
+              };
+              // Each vertical suspender is fastened to this edge girder.
+              quad(deck(last.p,half-.25,-.23),deck(last.p,w+.55,-.23),
+                deck(p,w+.55,-.23),deck(p,half-.25,-.23),0x3b4661);
+              quad(deck(last.p,w+.55,-.23),deck(last.p,w+.55,-1.44),
+                deck(p,w+.55,-1.44),deck(p,w+.55,-.23),steel);
+              beam(deck(last.p,w+.52,-.14),deck(p,w+.52,-.14),.22,truss);
+            }
+            if(i && i<n){
+              beam([0,-.86,0],[0,h,0],.15,truss);
+              box(0,h,0,.98,.91,.98,accent);
+            }
+            last={x:q.x,y:p.y+h,z:q.z,p};
+          }
+        }
+      }
+      for(const d of [start+42,start+138]){
+        const p=track.at(d);
+        frame(p.x,p.y,p.z,atan2(p.rz,p.rx));
+        for(const s of [-1,1]){
+          const x=w*s;
+          box(x,-p.y*.5,0,6,p.y+8,8,0x38466a);
+          box(x,16,0,3.34,35,4.56,truss);
+          box(x,17.2,2.36,.8,31, .28,steel);
+          for(const y of [5,16,26,33]) box(x,y,0,3.86,.68,5.01,steel);
+          box(x,34,0,2.7,2.4,3.3,truss);
+          box(x,35.4,0,1.62,.6,1.62,accent);
+          beam([x,8,0],[x*.58,16,0],1.61,truss);
+          for(let i=-2;i<2;i++)
+            beam([i*w/2,20+s*3.4,0],[(i+1)*w/2,20-s*3.4,0],.68,truss);
+        }
+        for(const y of [16,24,30]){
+          box(0,y,0,w*2,1.67,3.3,truss);
+          box(0,y-.42,1.7,w*2-3.4,.22,.17,accent);
+        }
+      }
+    }
+    const crates=[0xfc5736,0xfeb03e,0x009ba5,0x477ae0,0xecf0e4];
+    function cargo(x,y,z,color){
+      box(x,y,z,7.8,3.3,3.6,color);
+      const edge=color===0xecf0e4?0x264576:white;
+      box(x+2.3,y+.31,z+1.83,1.83,.81,.09,edge);
+    }
+    function crane(depth){
+      const yellow=0xff9f1c, dark=0x243452;
+      box(0,1-depth/2,0,32,depth+2,19,0x485171);
+      box(0,2.2,0,32,.43,19,yellow);
+      for(const s of [-1,1]){
+        for(const k of [-1,1]){
+          const foot=[9*s,2,k*6],top=[4*s,19,k*3];
+          beam(foot,top,1.25,yellow);
+          box(9*s,3,k*6,3.5,1.52,2.78,dark);
+        }
+        beam([9*s,2,6],[-4*s,19,3],.61,yellow);
+        beam([4*s,19,0],[-1,34,0],1.19,yellow);
+        beam([-1,34,0],[s>0?23:-12,21,0],.27,dark);
+      }
+      box(0,18.9,0,11,2.16,8,0xe36728);
+      box(5,20.56,0,39,1.65,3.31,yellow);
+      box(-1,34,0,1.1,1.1,1.1,-0xff675a);
+      box(-11,18.92,0,5,3.48,4.92,dark);
+      box(6,18.3,2,3.28,3.52,4.1,white);
+      box(6,18.58,2,3.43,1.55,4.31,0x12618c);
+      for(const x of [15,21])beam([x,20,0],[x,12,0],.18,dark);
+      cargo(18,10.37,0,pick(crates));
+      cargo(-11,4.05,7,0x049a96);
+    }
+    function freighter(){
+      oy=-4; // constant waterline, independent of deck elevation
+      const line=[[-24,-6],[15,-6],[25,0],[15,6],[-24,6]];
+      const hull=(r,y)=>line.map(([x,z])=>[r*x,y,r*z]);
+      const deck=hull(1,5.3);
+      band(hull(.91,-1),hull(.97,1.6),0xac2d36);
+      band(hull(.97,1.6),hull(1,4.82),0x17284e);
+      band(hull(1,4.82),deck,white);
+      for(let i=1;i<4;i++)tri(deck[0],deck[i],deck[i+1],0x486290);
+      for(let x=-7;x<14;x+=8)for(const z of [-3.7,0,3.7]){
+        cargo(x,6.9,z,pick(crates));
+        if(rnd()<.71)cargo(x,10.24,z,pick(crates));
+      }
+      box(-17,10,0,8,10,9,white);
+      box(-17,14.64,0,8.7,1.68,11,0x135587);
+      box(-17,15.7,0,9,.53,11.5,white);
+      box(-19,17.55,0,3.44,3.26,4.54,red);
+      box(-19,19.6,0,3.46,.92,4.57,0x17284e);
+      beam([-15,15.8,0],[-15,21,0],.21,white);
+      box(-15,21,0,.68,.68,.68,-0xffb563);
+    }
+    function harbor(){
+      for(let d=11;d<L-210;d+=48) {
+        if(!openSpan(d,d+180))continue;
+        suspensionBridge(d);
+        d+=691;
+      }
+      landmark(88,-1,57,25,crane);
+      place(115,1,53,27,freighter);
+      landmark(193,-1,51,25,crane);
+      verges(250,181,(d,s,put)=>{
+        if(rnd()<.65)put(rnd(48,97),27,freighter);
+        else put(rnd(44,76),25,crane);
+      });
+      verges(28,48,(d,s,put)=>{
+        if(rnd()<.38)put(rnd(37,49),16,depth=>{
+          box(0,-depth/2,0,27,depth,14,0x4a5376);
+          for(let i=-1;i<=1;i++){
+            cargo(i*8,1.65,3,pick(crates));
+            cargo(i*8,1.65,-1,pick(crates));
+            if(rnd()<.6)cargo(i*8,5,-1,pick(crates));
+          }
+        });
+        else put(half+8,3,depth=>{
+          tower(0,-depth,0,2.43,1.27,depth+1,0x263957,6);
+          tower(0,1,0,1.27,1.27,1.41,s>0?red:0x1abcba,6);
+          tower(0,2.4,0,1.02,1.02,.76,-0xffd591,6);
+        });
+        // Slender broken reflections on the sea, grouped by dock.
+        const p=track.at(d,s), q=sideOf(p,s*rnd(45,100));
+        frame(q.x,-3.93,q.z);
+        for(let i=0;i<12;i++){
+          const x=rnd(-39,39),z=rnd(-34,34),w=rnd(1,7);
+          quad([x-w,0,z],[x,0,z-.51],[x+w,0,z],[x,0,z+.51],pick([-0xf6a965,-0x4987a9,-0x2d678b]));
+        }
+      });
+      verges(20,98,(d,s,put)=>{
+        put(rnd(126,236),30,depth=>{
+          for(const x of [-15,0,15]){
+            const h=rnd(28,91);
+            box(x,h*.5-depth,0,14,h,16,pick([0x33406d,0x394e77,0x36436a]));
+            box(x,h-depth+2,0,10,4,10,0x32436b);
+            for(let j=8;j<h;j+=11)quad([x-6,j-depth,8.1],[x+6,j-depth,8.1],
+              [x+6,j-depth+1,8.1],[x-6,j-depth+1,8.1],-0xffbe82);
+          }
+        });
+      });
+    }
+    const mint=-0x53ffdf, violet=-0xad84ff, frost=-0xe9ffff, nightBlue=0x30438a;
+    function floe(w,y,accent){
+      // Floating shelf with a lit seam and a tapering, faceted underside.
+      const n=w>12?10:6;
+      const top=ring(0,y,0,w,w*.82,n);
+      const seam=ring(0,y-w*.1,0,w*1.06,w*.88,n);
+      const base=ring(0,y-w*.22,0,w*.99,w*.81,n);
+      const bottom=ring(0,y-w*.54,0,w*.68,w*.58,n,.21);
+      band(top,seam,0x91ddff);
+      band(seam,base,accent);
+      band(base,bottom,[0x5e90e7,0x4e5cbe,0x2f61bb]);
+      for(let j=0;j<n;j++){
+        tri(top[j],[0,y,0],top[(j+1)%n],turf);
+        tri(bottom[j],[w*.12,y-w*1.22,w*.07],bottom[(j+1)%n],stone);
+      }
+    }
+    function crystal(x,y,z,h,tilt,accent){
+      const w=h*.19;
+      const a=ring(x,y,z,w*.75,w*.7,5);
+      const b=ring(x+tilt*.7,y+h*.69,z,w,w,5);
+      const colors=accent===mint?[-0x218ed9,-0x34bcdd,mint,-0x2d6bd3]:[-0x6758c5,-0xc058f4,violet,-0x6263ff];
+      band(a,b,colors);
+      for(let i=0;i<5;i++)
+        tri(b[i],[x+tilt,y+h,z],b[(i+1)%5],i%2?accent:frost);
+    }
+    function geode(w,y,accent){
+      floe(w,y,accent);
+      crystal(-w*.39,y,-.1,w*1.22,-w*.32,accent);
+      crystal(.13*w,y,-w*.15,w*2,.16*w,accent);
+      crystal(.32*w,y,w*.33,w*.86,w*.41,accent);
+    }
+    function observatory(){
+      floe(18,2,mint);
+      tower(0,2,0,13,11,3,nightBlue,16);
+      tower(0,5,0,11,11,8,0x88bef0,16);
+      tower(0,8,0,11.1,11.1,2.7,[mint,nightBlue,-0x1777bd,nightBlue],16,1,false);
+      tower(0,12,0,11.58,11.58,1,nightBlue,16);
+      tower(0,13,0,11.48,11.48,.42,frost,16);
+      const panels=[0xb6deff,0x8f9cea,0xf0f9ff,0x424e9f,0x424e9f,0xf0f9ff,0xb6deff,0xa7c1ef];
+      for(let i=0;i<4;i++){
+        const a=i*PI/8,b=(i+1)*PI/8;
+        tower(0,13.42+11*sin(a),0,11*cos(a),i===3?0:11*cos(b),11*(sin(b)-sin(a)),panels,16,1,false);
+      }
+      // Telescope points in towards the centre of the opening vista.
+      const tube=t=>[-t*.53,15+t*.69,t*.56];
+      beam(tube(5),tube(20),3.25,nightBlue,2.72,10);
+      for(const t of [11.5,16])beam(tube(t),tube(t+.73),3.62,violet,3.62,10);
+      beam(tube(19),tube(23),3.57,white,3.57,10);
+      beam(tube(22.15),tube(22.88),3.74,mint,3.74,10);
+      for(let i=0;i<10;i++){
+        const rim=a=>[tube(23)[0]+2.99*(.72*cos(a)+.47*sin(a)),
+          tube(23)[1]+2.19*sin(a),tube(23)[2]+2.99*(.68*cos(a)-.5*sin(a))];
+        tri(tube(23),rim(i*tau/10),rim((i+1)*tau/10),-0x4177e4);
+      }
+      for(const x of [-13.7,13.7]){
+        tower(x,2,0,1.32,.5,12,nightBlue);
+        tower(x,14,0,.5,.38,7,mint);
+        lump(x,21,0,1.05,1.05,1.05,frost);
+      }
+    }
+    function satellite(){
+      const h=rnd(28,46);
+      box(0,h,0,6,5.3,4.1,0xaabfff);
+      box(0,h,0,3,5.7,4.5,-0xffb554);
+      tower(0,h+2.8,0,.91,.45,2.57,nightBlue);
+      tower(0,h+5,0,.58,5.11,2.54,white,10,1,false);
+      tower(0,h+5.27,0,.28,.23,4.04,mint);
+      for(const s of [-1,1]){
+        box(s*4,h,0,2.5,.68,.68,white);
+        box(s*10,h,0,10.52,6.86,.45,-0x435ba9);
+        for(let i=0;i<5;i++)box(s*(5+i*2.5),h,0,.11,6.86,.53,mint);
+        for(let i=-1;i<=1;i++)box(s*10,h+i*3.35,0,10.52,.11,.53,violet);
+      }
+    }
+    function skyway(){
+      landmark(91,1,40,20,observatory);
+      landmark(81,-1,38,19,()=>geode(16,2,mint));
+      landmark(137,-1,29,15,satellite);
+      landmark(173,1,94,26,()=>geode(23,8,violet));
+      for(let d=39;d<L-72;d+=39){
+        if(!openSpan(d-5,d+54))continue;
+        for(let i=0;i<3;i++)halo(d+i*18,i===1?violet:mint);
+        d+=570;
+      }
+      verges(200,308,(d,s,put)=>{
+        if(rnd()<.44)put(rnd(44,82),20,observatory);
+        else put(rnd(52,124),17,satellite);
+      });
+      verges(4,56,(d,s,put)=>{
+        const w=rnd(4,12);
+        const accent=sin(d/163+s)>0?mint:violet;
+        put(half+w*1.23+rnd(5,26),w*1.1,()=>geode(w,rnd(-1,5),accent));
+        if(rnd()<.34){
+          const r=rnd(12,34);
+          put(rnd(110,217),r*1.1,()=>geode(r,rnd(9,52),accent));
+        }
+      });
+    }
+    // The two routes wrap around a shared landmark, visible from the split
+    // and on opposite sides of the road once the driver has committed.
+    function forkLandmarks(){
+      for(const f of forks){
+        const d=(f.start+f.end)*.5, a=track.at(d), b=track.at(d,f.side);
+        const x=(a.x+b.x)*.5, z=(a.z+b.z)*.5, y=min(a.y,b.y)-1.1;
+        if(!reserve(x,z,17))continue;
+        frame(x,y,z,atan2(a.rz+b.rz,a.rx+b.rx));
+        if(id===5)windmill(y+4.25);
+        if(id===6){
+          island(y+4.25,15,14);
+          for(let i=0;i<4;i++)tower(0,i*6,0,6-i*.7,5.3-i*.7,6,i%2?red:white,12);
+          tower(0,24,0,5.1,5.1,1.45,nightBlue,12);
+          tower(0,25.45,0,3.2,3.2,4,-0xfff6b7,10);
+          for(let i=0;i<8;i++)beam(circle(0,25,0,3.26,i*PI/4),circle(0,30,0,3.26,i*PI/4),.34,nightBlue);
+          tower(0,29.45,0,4.7,0,4,red,12);
+          tower(0,33.45,0,.28,.1,2.8,nightBlue);
+        }
+        if(id===7)geode(15,4,f.type==='cut'?violet:mint);
+      }
+    }
     // The distant skyline follows the whole loop, including the interior
     // of broad bends. It is independent of the driver's camera position.
     function farScenery() {
@@ -832,7 +1252,7 @@
         });
       }
       floaters(true);
-    } else {
+    } else if (id===4) {
       landmark(133,1,51,19,needle);
       landmark(190,-1,61,19,needle);
       for (const f of [.03,.34,.59,.92]) for (let i=0;i<4;i++) halo(f*L+i*11,i%2?neon[0]:neon[2]);
@@ -848,8 +1268,13 @@
         balloon(x,p.y+rnd(38,61),z,rnd(5.6,10),pick(candy));
       }
     }
-    farScenery();
-    surfaceDetails();
+    if(id<5){
+      farScenery();
+      surfaceDetails();
+    } else if(id===5) meadow();
+    else if(id===6) harbor();
+    else if(id===7) skyway();
+    if(id>=5)forkLandmarks();
     for (const [solidBatch,litBatch] of batches.values()) {
       if (solidBatch.v.length) scene.add(bake(solidBatch,paint));
       if (litBatch.v.length) scene.add(bake(litBatch,light));

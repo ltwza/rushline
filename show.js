@@ -2,7 +2,7 @@
 (function(T){
   'use strict';
   const duration=1.72;
-  const tones=[0x10ccf9,0xff7bab,0xff802d,0x56cfff,0xc357ff];
+  const tones=[0x10ccf9,0xff7bab,0xff802d,0x56cfff,0xc357ff,0x56efa4,0xff9659,0x31fbe5];
   const metals=[0,0xffbc27,0xaccce9,0xef8547];
   const element=id=>document.getElementById(id);
   const label=(id,value)=>element(id).textContent=value;

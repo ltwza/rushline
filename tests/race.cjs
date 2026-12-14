@@ -47,11 +47,11 @@ for(const t of tracks) {
     const car=g.p;
     let keys={gas:true};
     // Steer with discrete left/right taps toward a point on the road ahead.
-    for(let j=0;j<120*180&&!g.finished;j++){
+    for(let j=0;j<120*(t.mainLength*t.laps/35+12)&&!g.finished;j++){
       if(j%10===0){
-        const r=t.at(car.s),f=t.at(car.s+Math.max(.46*car.speed,9));
+        const r=t.at(car.s,car.branch),f=t.at(car.s+Math.max(.46*car.speed,9),car.branch);
         const err=wrap(Math.atan2(f.x-r.x-car.lane*r.rx,r.z+car.lane*r.rz-f.z)-car.velocity);
-        const curve=Math.abs(t.curve(car.s+10,14));
+        const curve=Math.abs(t.curve(car.s+10,14,car.branch));
         const drift=car.drift ? err*car.drift>-.02 && g.driftTime<1.25 : curve>.012 && Math.abs(err)>.20;
         keys={gas:true,left:err<-.068,right:err>.068,drift};
         if(g.nitro && curve<.008 && !car.drift)g.boost();

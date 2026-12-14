@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0b244a">
-  <meta name="description" content="逐风竞速，横屏开跑！挑战五条 3D 赛道，漂移集气、双喷过弯，和五位电脑车手比速度。">
+  <meta name="description" content="逐风竞速，横屏开跑！挑战八条 3D 赛道，在三条长途赛道上选择岔路，漂移集气、双喷过弯，和五位电脑车手比速度。">
   <meta property="og:title" content="逐风竞速 · RUSHLINE">
-  <meta property="og:description" content="五条 3D 赛道，六车竞速和单人计时。打开就能玩，手机建议横屏。">
+  <meta property="og:description" content="八条 3D 赛道，含三条带岔路的长途赛道。六车竞速和单人计时，手机建议横屏。">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://ltwza.github.io/rushline/preview.png">
   <title>逐风竞速 · RUSHLINE</title>
@@ -26,6 +26,8 @@
     <symbol id="i-gear" viewBox="0 0 24 24"><path d="m9.4 4 .7-2h3.8l.7 2 2.3 1.3 2.1-.4L21 8l-1.5 1.8v4.3L21 16l-2 3-2.1-.4-2.3 1.3-.7 2.1h-3.8l-.7-2.1-2.3-1.3L5 19l-2-3 1.5-1.9V9.8L3 8l2-3.1 2.1.4Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24"><path d="m3 22 4-19h15l-2.4 12h-15"/><path fill="currentColor" stroke="none" d="M7 3h5l-.85 4H6.2zm4.15 4h5l-.85 4h-5zm5 0 .85-4h5l-.85 4zM5.3 11h5l-.85 4h-5zm10 0h5l-.85 4h-5z"/></symbol>
     <symbol id="i-track" viewBox="0 0 24 24"><path d="M4 20 8 4m12 16L16 4M12 5v3m0 4v2m0 4v2"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 24 24"><path d="M12 21v-9L4 4m0 6V4h6m2 8 8-8m-6 0h6v6"/></symbol>
+    <symbol id="i-fork-turn" viewBox="0 0 24 24"><path d="M17 21v-6L6 4m0 10V4h10"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><path d="M10 2h4m-2 0v3m6 2 2-2M12 9v5l3 1"/><circle cx="12" cy="14" r="8.3"/></symbol>
     <symbol id="i-cup" viewBox="0 0 24 24"><path d="M6 3h12v5c0 9-12 9-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-4 1h8"/></symbol>
     <symbol id="i-race" viewBox="0 0 24 24"><path d="M3 16v-4l3-6h12l3 6v5H3zM5 17v2m14-2v2M3 11h18M6 14h2m8 0h2M2 9h2m16 0h2"/></symbol>
@@ -136,7 +138,9 @@
         </div>
       </header>
       <section id="course">
-        <div class="eyebrow"><i></i><span id="trackNo"></span><em></em></div>
+        <div class="eyebrow"><i></i><span id="trackNo"></span><em></em>
+          <span id="forkCount" hidden><svg><use href="#i-fork"/></svg><b></b></span>
+        </div>
         <h1 id="trackName"></h1>
         <div class="stats">
           <span><svg><use href="#i-track"/></svg><b id="distance"></b></span>
@@ -148,7 +152,13 @@
       </section>
       <div id="dock">
         <section class="selection">
-          <div class="selectionTitle"><i></i>选择赛道 <span class="selectionKeys"><kbd>←</kbd><kbd>→</kbd> 切换</span></div>
+          <div class="selectionTitle">
+            <div id="routeGroups" role="group" aria-label="赛道组">
+              <button id="classicRoutes" aria-controls="cards" aria-pressed="true"><svg><use href="#i-flag"/></svg>经典赛道</button>
+              <button id="longRoutes" aria-controls="cards" aria-pressed="false"><svg><use href="#i-fork"/></svg>长途赛道<small>新图</small></button>
+            </div>
+            <span class="selectionKeys"><kbd>←</kbd><kbd>→</kbd> 切换赛道</span>
+          </div>
           <nav id="cards" aria-label="选择赛道"></nav>
         </section>
         <section class="actions">
@@ -169,6 +179,11 @@
       </aside>
       <div id="minimap"><canvas width="510" height="360"></canvas></div>
       <button class="glass round" aria-label="暂停" id="pauseBtn"><svg><use href="#i-pause"/></svg></button>
+      <div id="forkHint" role="group" aria-label="岔路提示" hidden>
+        <span class="forkOption"><svg><use href="#i-fork-turn"/></svg><b></b></span>
+        <span class="forkRange"><strong></strong><small></small></span>
+        <span class="forkOption"><b></b><svg><use href="#i-fork-turn"/></svg></span>
+      </div>
       <div id="centerText"></div>
       <div id="notice"></div>
       <div id="spray"></div>
@@ -253,6 +268,7 @@
   <script src="sound.js"></script>
   <script src="radio.js"></script>
   <script src="lobby.js"></script>
+  <script src="route-picker.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

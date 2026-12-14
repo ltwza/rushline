@@ -59,7 +59,7 @@ window.createHall=function(view,g){
     tap();
     panel('coins','我的金币',
       '<div class="prize">'+coin+format(g.coins)+' 金币</div>'+
-      row('每场完赛','300 金币')+row('赛道难度加成','最高 +140')+
+      row('每场完赛','300 金币')+row('赛道加成','最高 +'+(routes.length-1)*35)+
       row('竞速名次加成','最高 +190')+row('计时完赛加成','+80')+
       row('刷新个人最佳','+80')+
       '<p>初始赠送 1,200 金币。完赛后自动结算，可用来解锁赛车、宠物和车手。金币、装备与成绩保存在当前浏览器中。</p>');

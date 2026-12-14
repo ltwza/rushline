@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, file),'utf8');
 const inline = process.argv.includes('--embed-music');
-const pics = Array.from({length:5}, (_,i) =>
+const previews = fs.readdirSync(path.join(__dirname,'art')).filter(name=>/^track-\d+\.webp$/.test(name));
+const pics = Array.from({length:previews.length}, (_,i) =>
   'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname,'art','track-'+i+'.webp')).toString('base64'));
 const page = read('index.html')
   .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g,(_,file) =>

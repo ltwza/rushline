@@ -50,15 +50,30 @@ function makeMap(canvas,t,racing){
   const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
   const base=document.createElement('canvas');base.width=W;base.height=H;
   const b=base.getContext('2d');
-  const points=t.pts.filter((_,i)=>i%3===0);
+  const long=t.forks.length>0;
+  const main=[];
+  for(let s=0;s<t.length;s+=3)main.push(t.at(s));
+  const paths=[main,...t.forks.map(f=>{
+    const split=[t.baseAt(f.start)];
+    for(let s=f.start;s<f.end;s+=3)split.push(f.at(s,f.side));
+    split.push(t.baseAt(f.end));
+    return split;
+  })];
+  const points=paths.flat();
   const xx=points.map(p=>p.x),yy=points.map(p=>p.z);
   const l=Math.min(...xx),r=Math.max(...xx),u=Math.min(...yy),d=Math.max(...yy);
   const sc=Math.min((W-70)/(r-l),(H-57)/(d-u));
   const map=(p)=>[W*.5+sc*(p.x-(l+r)*.5),H*.5+sc*(p.z-(u+d)*.5)];
   b.lineJoin=b.lineCap='round';
-  b.beginPath();points.forEach(p=>b.lineTo(...map(p)));b.closePath();
-  for(const [width,color] of [[racing?25:22,'#081635bf'],[racing?14:12,racing?'#f2fbffdf':'#efffff']]){
-    b.lineWidth=width;b.strokeStyle=color;b.stroke();
+  const ink=racing?'#f2fbffdf':'#efffff';
+  for(const outline of [true,false]){
+    b.lineWidth=long?(outline?11:6):outline?(racing?25:22):(racing?14:12);
+    paths.forEach((path,i)=>{
+      b.beginPath();path.forEach(p=>b.lineTo(...map(p)));
+      if(!i)b.closePath();
+      b.strokeStyle=outline?'#081635bf':i?'#ffda49':ink;
+      b.stroke();
+    });
   }
   const [x,y]=map(t.at(0));
   b.fillStyle='#28ffff';b.fillRect(x-14,y-4,28,8);
@@ -72,8 +87,9 @@ function makeMap(canvas,t,racing){
     c.drawImage(base,0,0);
     if(!cars)return;
     for(let i=cars.length-1;i>=0;i--){
-      const v=cars[i],pos=t.at(v.s);
+      const v=cars[i],pos=t.at(v.s,v.branch);
       c.save();c.translate(...map(pos));
+      if(long)c.scale(.76,.76);
       c.lineWidth=4;c.strokeStyle='#081e40';c.fillStyle=i?'#ff6486':'#ffeb22';
       c.beginPath();
       if(i)c.arc(0,0,9,0,Math.PI*2);
@@ -104,7 +120,7 @@ function select(index){
   }
   $('trackNo').textContent=pad2(track.id+1)+'  /  '+track.en;
   $('trackName').textContent=track.name;
-  $('distance').textContent=(track.length/1000).toFixed(2)+' km';
+  window.updateRoutePicker(track);
   $('laps').textContent=track.laps+' 圈';
   $('stars').ariaLabel='难度 '+track.stars+' 星';
   $('stars').innerHTML=Array.from({length:5},(_,i)=>'<svg viewBox="0 0 24 24"><path fill="'+(i<track.stars?'currentColor':'none')+'" d="m12 2 3 6.6 7.2.9-5.3 5 .9 7L12 18l-6.2 3.5 1.1-7-5.2-5 7-.9Z"/></svg>').join('');
@@ -238,13 +254,14 @@ $('again').onclick=()=>start(true);
 $('chooseTrack').onclick=()=>{tap();show.clear();menu();};
 function help(){
   tap();
+  const forkHelp='<p><b>岔路选线</b>　长途赛道有分岔。按路牌靠左或靠右，顶部高亮表示当前选择。主路有集气晶体，近道更窄，加速道要连踩四块加速带。</p>';
   if(touchScreen.matches){
     panel('help','触屏驾驶',
       '<p><b>建议横屏</b>　左手控制方向，右手按住油门。倒计时结束，看到 GO 时按下油门可加速起步。</p>'+
       '<p><b>漂移过弯</b>　车速超过 47 km/h 后，左手按住转向，右手松开油门改按漂移。松开漂移或反打方向就能回正。</p>'+
       '<p><b>双喷</b>　漂移半秒，看到“双喷就绪”后回正，连点两次小喷。有氮气时可以先点氮气再双喷。</p>'+
       '<p><b>加速</b>　漂移和拾取青色晶体都能集气。蓝色加速带能提速。冲上橙色跳台时，腾空和落地各点一次小喷。</p>'+
-      '<p><b>复位</b>　点复位回到路中间。按住刹车可倒车。点右上角暂停可以重来或返回选关。</p>');
+      forkHelp+'<p><b>复位</b>　点复位回到路中间。按住刹车可倒车。点右上角暂停可以重来或返回选关。</p>');
     return;
   }
   panel('help','操作指南',
@@ -257,7 +274,7 @@ function help(){
     '<p><b>起步</b>　GO 出现前后 0.2 秒内按下油门，获得起步加速。</p>'+
     '<p><b>漂移双喷</b>　车速超过 47 km/h 后，按住方向和 Shift 入弯。松开 Shift 或反打回正。漂移满半秒，保持 ↑ 并连点两次 W 可双喷。触屏请点小喷键。</p>'+
     '<p><b>空喷与落地喷</b>　冲过橙色跳台，腾空和落地时各轻点一次 W。蓝色加速带可直接加速。</p>'+
-    '<p><b>集气与 CWW</b>　漂移和拾取青色晶体可集气，最多储存两瓶。出弯先按 C 放氮气，再连点两次 W。使用 Ctrl 时请先松开再按 W，以免关闭网页。</p>');
+    forkHelp+'<p><b>集气与 CWW</b>　漂移和拾取青色晶体可集气，最多储存两瓶。出弯先按 C 放氮气，再连点两次 W。使用 Ctrl 时请先松开再按 W，以免关闭网页。</p>');
 }
 function soundIcon(){
   $('soundBtn').querySelector('use').setAttribute('href',prefs.sound?'#i-sound':'#i-mute');
@@ -395,6 +412,7 @@ function updateHUD(dt){
   if(toast<=0)$('notice').textContent='';
   const skill=race.airSpray?'空喷':race.landing>0?'落地喷':race.sprays?(race.sprays===2?'双喷':'小喷'):'';
   $('spray').textContent=skill?skill+'  '+(touchScreen.matches?'点击小喷':'[ W ]'):p.drift?(race.driftTime>=.5?'双喷就绪':'漂移集气'):'';
+  window.updateForkHint(track,p);
   hudMap(race.cars);
 }
 function tick(dt){

@@ -165,12 +165,12 @@
     }
     race(dt,race,far,countdown=0) {
       const track=this.track,p=race.p,cam=this.camera;
-      const r=track.at(p.s), next=track.at(p.s+14);
+      const r=track.at(p.s,p.branch), next=track.at(p.s+14,p.branch);
       this.models.forEach((model,i)=>{
         const b=race.cars[i];
         model.visible=!!b;
         if(!b)return;
-        const road=track.at(b.s);
+        const road=track.at(b.s,b.branch);
         offset(model,road,b.lane,.036+b.lift);
         model.rotation.set(Math.atan(road.slope)*Math.cos(b.yaw-road.yaw)+b.pitch,-b.yaw,0,'YXZ');
         const shadow=model.userData.shadow;

@@ -16,7 +16,7 @@ function simulate(track,challenge) {
   const previous=bots.map(b=>b.yaw);
   let usedPad=false,usedNitro=false;
   // A stationary player lets us measure all five opponents to the finish.
-  while(bots.some(b=>!b.finishTime) && g.time<150){
+  while(bots.some(b=>!b.finishTime) && g.time<track.mainLength*track.laps/35+12){
     g.step(dt,{},true);
     for(const [i,b] of bots.entries()){
       assert.ok(Number.isFinite(b.yaw+b.s+b.lane));
@@ -36,7 +36,7 @@ function simulate(track,challenge) {
 }
 
 for(const t of routes.map((_,i)=>buildTrack(i))){
-  const best=t.length*t.laps/69;
+  const best=t.mainLength*t.laps/69;
   const unbeaten={mode:'auto',best,stats:{races:10,solo:4,wins:6}};
   const normal=simulate(t,{mode:'normal'});
   const expert=simulate(t,{mode:'expert'});
