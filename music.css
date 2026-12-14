@@ -1,6 +1,24 @@
-#musicBtn svg{color:var(--aqua)}
-#musicBtn.on{border-color:#7affef91}
-#songName{display:block;border-left:1px solid #9ac7e663;padding-left:.85em;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bdeaff;font-size:.94em}
+.musicPicker{white-space:nowrap}
+.musicPicker svg{color:var(--aqua)}
+.musicPicker.on{border-color:#7affef91}
+.musicTitle{display:block;border-left:1px solid #9ac7e663;padding-left:.85em;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bdeaff;font-size:.94em}
+#hallMusicBtn{font-size:max(12px,1em);min-height:32px;background:#0d2460d9}
+#hallMusicBtn .musicTitle{max-width:13em}
+#hallMusicBtn:hover{background:#174387}
+@media(max-aspect-ratio:106/100){
+  #lobby:not(.shopping) #hallMusicBtn{position:absolute;right:0;top:calc(100% + .6em)}
+  .shopping #hallMusicBtn .musicTitle{display:none}
+}
+@media(max-width:560px) and (min-aspect-ratio:106/100){
+  #hallMusicBtn .musicTitle{display:none}
+}
+@media(min-width:561px) and (max-width:720px) and (min-aspect-ratio:106/100){
+  #hallMusicBtn .musicTitle{max-width:calc(56vw - 250px)}
+}
+@media(max-width:389px){
+  #hallMusicBtn{padding:0 .6em}
+  #hallMusicBtn svg{display:none}
+}
 #overlay[data-dialog=music] .panel{width:min(795px,91vw);padding:clamp(15px,3vh,32px);background:linear-gradient(130deg,#11346dfc,#0b1b37fa 75%);font-size:clamp(13px,min(1.5vw,2.13vh),17px)}
 #overlay[data-dialog=music] .panelHead{margin-bottom:1em}
 #overlay[data-dialog=music] #content{display:grid;grid-template-columns:39% minmax(0,1fr);gap:1.6em}

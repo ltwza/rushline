@@ -37,7 +37,7 @@ let countdown=0,startAt=-1,toast=0,accumulator=0;
 const keyState=new Set(),controls={};
 const recordKey=()=>track.id+(prefs.solo?'-solo':'-race');
 const tap=()=>{audio.unlock();audio.event('click');};
-// Complete the fade before displaying the first countdown number or results.
+// Keep the countdown silent, including when returning from pause.
 let whenQuiet;
 function silenceThen(scene,callback){
   audio.music.enter(scene);
@@ -175,6 +175,14 @@ function start(replay=false){
   show.open();
   last=performance.now();
 }
+function raceSignal(value,kind='count'){
+  const signal=document.createElement('span');
+  signal.className=kind;
+  const text=document.createElement('b');
+  text.textContent=value;
+  signal.append(text);
+  $('centerText').replaceChildren(signal);
+}
 function startCountdown(){
   show.endIntro();
   clearInput();
@@ -184,12 +192,14 @@ function startCountdown(){
   $('rankLabel').textContent=prefs.solo?'单人计时':'排名';
   $('place').hidden=prefs.solo;
   $('outOf').textContent=prefs.solo?'':'/ 6';
-  $('centerText').textContent='';
+  $('centerText').replaceChildren();
+  $('centerText').classList.remove('held');
+  $('hud').classList.remove('coasting');
   view.race(0,race,prefs.far,countdown);
   updateHUD(0);
   silenceThen('countdown',()=>{
     mode='countdown';last=performance.now();
-    $('centerText').textContent='3';audio.event('tick');
+    raceSignal(3);audio.event('tick');
     if(document.hidden)pause();
   });
 }
@@ -208,16 +218,17 @@ const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
 function pause(){
   if(!['drive','countdown'].includes(mode))return;
   clearInput();beforePause=mode;mode='paused';
+  $('centerText').classList.add('held');
   audio.music.enter(mode);
   audio.update(.01,0,0,0,false);
   pausePanel();
 }
 function pausePanel(){
   panel('pause','比赛暂停',row(track.name,'第 '+race.lap+' 圈 · '+timeText(race.time))+primary('resume','继续比赛')+secondary('retry','重新开始')+secondary('guide','操作指南')+secondary('options','游戏设置')+secondary('toMenu','返回选关')+secondary('pauseHome','返回大厅'));
-  $('pauseHome').onclick=()=>{tap();hall.home();};
+  $('pauseHome').onclick=()=>{tap();show.clear();hall.home();};
   $('resume').onclick=resume;
   $('retry').onclick=()=>start(true);
-  $('toMenu').onclick=()=>{tap();menu();};
+  $('toMenu').onclick=()=>{tap();show.clear();menu();};
   $('guide').onclick=help;
   $('options').onclick=settings;
 }
@@ -225,6 +236,7 @@ function resume(){
   tap();hidePanel();
   function restore(){
     mode=beforePause;
+    $('centerText').classList.remove('held');
     audio.music.enter(mode);
     last=performance.now();accumulator=0;
     if(document.hidden)pause();
@@ -232,6 +244,7 @@ function resume(){
   if(beforePause==='countdown')silenceThen('countdown',restore);
   else restore();
 }
+let rollout;
 function finish(){
   clearInput();
   audio.update(.01,0,0,0,false);
@@ -239,13 +252,43 @@ function finish(){
   if(best)prefs.records[key]=race.time;
   const coins=Collection.reward(garage,race,best);
   save();
-  $('centerText').textContent='完赛';
-  silenceThen('finished',()=>{
+  // Play out the fade over a moving shot. Never advance the recorded cars,
+  // clock, pickup state or rewards after the finish line.
+  mode='coast';
+  audio.music.enter('finished');
+  $('hud').classList.add('coasting');
+  raceSignal('完赛','finish');
+  const cars=race.cars.map(car=>({...car}));
+  rollout={cars,p:cars[0],cellUsed:race.cellUsed,elapsed:0,
+    resolve:race.finishField(),coins,best,pb:prefs.records[key]};
+}
+function coast(dt){
+  const shot=rollout;
+  shot.elapsed+=dt;
+  if(!shot.order)shot.order=shot.resolve(3);
+  if(shot.order && !show.loading && !audio.music.fading && shot.elapsed>=.26){
     mode='finished';
     $('hud').hidden=true;
-    show.finish(race,coins,best,prefs.records[key]);
+    show.finish(race,shot.order,shot.coins,shot.best,shot.pb);
+    rollout=null;
     last=performance.now();
-  });
+    return;
+  }
+  const damp=Math.exp(-dt*5);
+  for(const car of shot.cars){
+    const from=car.s;
+    car.s+=dt*car.speed*.82;
+    race.route(car,from);
+    car.speed*=Math.exp(-dt*1.15);
+    car.slip*=damp;car.steer*=damp;
+    const road=track.at(car.s,car.branch);
+    const angle=car.velocity-road.yaw;
+    car.velocity=road.yaw+Math.atan2(Math.sin(angle),Math.cos(angle))*damp;
+    car.yaw=car.velocity+car.slip;
+    car.mini=car.pad=car.boost=0;
+  }
+  view.time+=dt;
+  view.race(dt,shot,prefs.far);
 }
 $('skipShow').onclick=()=>{if(mode==='intro')startCountdown();};
 $('finishHome').onclick=()=>{tap();show.clear();hall.home();};
@@ -313,7 +356,7 @@ function settings(){
   document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{
     tap();garage.paints[garage.gear.cars]=Number(b.dataset.paint);hall.sync();
     document.querySelectorAll('[data-paint]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
-    if(mode==='paused')view.race(0,race,prefs.far,countdown);
+    if(mode==='paused'){show.repaint();view.race(0,race,prefs.far,countdown);}
   });
 }
 function closePanel(){
@@ -347,7 +390,7 @@ document.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(mode==='finished'||mode==='fade')return;
+  if(mode==='finished'||mode==='fade'||mode==='coast')return;
   if(code==='Escape'||code==='KeyP'){
     if(code==='KeyP'&&e.target.tagName==='INPUT')return;
     if(!e.repeat){
@@ -420,16 +463,16 @@ function tick(dt){
     const prev=Math.ceil(countdown);
     countdown-=dt;
     if(countdown<=0){
-      mode='drive';$('centerText').textContent='GO!';
+      mode='drive';raceSignal('GO!','go');
       audio.music.enter(mode);
       audio.event('go');
       if(startAt>=0&&startAt<=.2&&controls.gas)race.launch();
     }else if(prev!==Math.ceil(countdown)){
-      $('centerText').textContent=Math.ceil(countdown);audio.event('tick');
+      raceSignal(Math.ceil(countdown));audio.event('tick');
     }
   } else if(mode==='drive'){
     race.step(dt,controls,prefs.assist,prefs.steer/100);
-    if(race.time>.68)$('centerText').textContent='';
+    if(race.time>.68&&$('centerText').firstChild)$('centerText').replaceChildren();
     if(race.finished)finish();
   }
 }
@@ -449,6 +492,8 @@ function frame(now){
       view.time+=dt;
       if(show.intro(dt))startCountdown();
     }
+  }else if(mode==='coast'){
+    coast(dt);
   }else if(mode==='finished'){
     show.awards(dt);
   }else if(mode==='drive'||mode==='countdown'){
@@ -456,13 +501,15 @@ function frame(now){
     while(accumulator>=1/120){
       accumulator-=1/120;tick(1/120);
     }
-    if(mode!=='finished'&&mode!=='fade'){
+    if(mode==='coast')coast(dt);
+    else{
       view.race(dt,race,prefs.far,countdown);
       updateHUD(dt);
       const p=race.p;
       audio.update(dt,p.speed,Math.abs(p.slip)/.65,p.boost>0?1:(p.mini||p.pad?.65:0),mode==='drive');
     }
   }
+  if(show.loading && !document.hidden && mode!=='paused')show.warm();
   requestAnimationFrame(frame);
 }
 soundIcon();

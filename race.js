@@ -370,15 +370,24 @@
       b.velocity=t.at(b.s,b.branch).yaw+heading;
       b.yaw=b.velocity+b.slip;
     }
-    // Run the remaining drivers to the line offscreen. Freeze the player's
-    // result, splits and rewards even if they crossed before everyone else.
-    standings() {
-      if(!this.finished)return [];
+    // Use the same 120 Hz simulation after the line. A private copy can
+    // finish the field over several frames without altering the live race.
+    finishField() {
       const run=Object.create(this);
       run.cars=this.cars.map(b=>({...b,padUsed:b.padUsed.slice()}));
       run.p=run.cars[0];
-      while(run.cars.some(b=>!b.finishTime))run.advance(1/120);
-      return run.cars.sort((a,b)=>a.finishTime-b.finishTime || b.s-a.s);
+      return (budget=Infinity)=>{
+        const deadline=budget===Infinity?Infinity:performance.now()+budget;
+        let steps=0;
+        while(run.cars.some(b=>!b.finishTime)){
+          run.advance(1/120);
+          if(++steps%24===0 && performance.now()>=deadline)return null;
+        }
+        return run.cars.sort((a,b)=>a.finishTime-b.finishTime || b.s-a.s);
+      };
+    }
+    standings() {
+      return this.finished?this.finishField()():[];
     }
     advance(dt,keys,assist,sensitivity) {
       this.time+=dt;

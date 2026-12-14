@@ -109,7 +109,29 @@ kbd{font:700 1em var(--digits);border:1px solid #e9f4ff70;background:#263c56ab;b
 #forkHint.merging .forkOption:not(.chosen),#forkHint.merging svg{display:none}
 #forkHint.merging .chosen{order:-1;min-width:4em}
 #centerText,#notice,#spray,#hints{position:absolute;left:50%;transform:translate(-50%,-50%) skewX(-8deg);white-space:nowrap;text-align:center;font-weight:900}
-#centerText{top:34%;font:italic 1000 calc(9.4 * var(--u)) var(--digits);color:var(--yellow);-webkit-text-stroke:.02em;text-shadow:0 .05em #ad5418,0 .085em .16em #04132da6}
+#centerText{top:33%;font:italic 1000 clamp(54px,9.4 * var(--u),19vh)/1 var(--digits);color:var(--yellow);transform:translate(-50%,-50%);isolation:isolate}
+#centerText span{display:grid;position:relative;place-items:center;animation:beat .96s both}
+#centerText b{position:relative;font-weight:1000;-webkit-text-stroke:.022em;text-shadow:0 .044em #b46011,0 .073em #071737,0 .085em .17em #031334b8;transform:skewX(-6deg)}
+#centerText .count{width:1.4em;height:1.4em;border-radius:50%;background:radial-gradient(#081934c9 15%,#0b295ac4 59%,#2acaff66 70%);box-shadow:inset 0 0 0 .022em #b6ffff91,0 0 .24em #00baff61}
+#centerText .count b{padding-right:.05em}
+#centerText .count:before,#centerText .count:after{content:"";position:absolute;inset:-.085em;border-radius:50%}
+#centerText .count:before{background:conic-gradient(transparent 5%,#52f7ff 6% 24%,transparent 24% 26%,white 26% 31%,transparent 32% 55%,#52f7ff 56% 74%,transparent 74% 76%,white 76% 81%,transparent 82%);-webkit-mask:radial-gradient(circle,transparent 63%,black 64%);mask:radial-gradient(circle,transparent 63%,black 64%);animation:dial 1s cubic-bezier(.1,.56,.33,1) both}
+#centerText .count:after{border:.022em solid #b5f9ff;animation:pulse .57s ease-out both}
+#centerText .go,#centerText .finish{animation:launch .67s both;letter-spacing:-.035em}
+#centerText .go b{color:#fff;text-shadow:0 .047em #18eaff,0 .083em #026cbf,0 .11em #092e62,0 .01em .27em #0975ff}
+#centerText .go:before,#centerText .go:after,#centerText .finish:before,#centerText .finish:after{content:"";position:absolute;right:107%;width:1.12em;height:.5em;transform:skew(-21deg);background:linear-gradient(90deg,transparent,#86ffff 82%,white);clip-path:polygon(0 0,100% 0,100% 22%,0 22%,0 41%,100% 41%,100% 58%,0 58%,0 79%,100% 79%,100% 100%,0 100%)}
+#centerText .go:after,#centerText .finish:after{right:auto;left:107%;transform:skew(-21deg) scaleX(-1)}
+#centerText .finish{font:1000 .8em/1 var(--font);animation:crossLine .26s ease-out both}
+#centerText .finish:before,#centerText .finish:after{background:repeating-conic-gradient(#fff 0 25%,#0a2043 0 50%) 0 0/.32em .32em;height:.64em;width:1.28em;clip-path:none}
+#centerText.held span,#centerText.held span:before,#centerText.held span:after{animation-play-state:paused}
+#hud.coasting>:not(#centerText){opacity:0;transition:opacity .12s;pointer-events:none}
+#hud.coasting #touch button{pointer-events:none}
+@keyframes beat{0%{transform:scale(1.65);opacity:.12}16%{transform:scale(.88);opacity:1}28%{transform:scale(1.05)}40%,72%{transform:scale(1);opacity:1}100%{transform:scale(.75);opacity:0}}
+@keyframes dial{from{transform:rotate(-170deg)}to{transform:rotate(105deg)}}
+@keyframes pulse{0%{transform:scale(.76);opacity:0}21%{opacity:1}100%{transform:scale(1.54);opacity:0}}
+@keyframes launch{0%{transform:translateX(-.6em) scale(.55);opacity:0}19%{transform:translateX(.03em) scale(1.2);opacity:1}36%,69%{transform:scale(1);opacity:1}100%{transform:translateX(.58em) scale(1.42);opacity:0}}
+@keyframes crossLine{from{transform:translateX(-.8em) scale(.75);opacity:.15}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#centerText span,#centerText .go,#centerText .finish,#centerText .count:before,#centerText .count:after{animation:none}#centerText .count:after{display:none}}
 #notice{top:23%;font-size:calc(2.45 * var(--u));color:#ffff84;-webkit-text-stroke:.03em;text-shadow:0 3px 0 #0c2b57,0 0 14px #002661}
 #spray{top:40%;color:var(--aqua);font-size:calc(1.62 * var(--u));text-shadow:0 0 6px #002140,0 2px 4px #002140}
 #nitro,#speed{position:absolute;bottom:6.5%;font-size:calc(1.3 * var(--u));transform:skew(-10deg)}

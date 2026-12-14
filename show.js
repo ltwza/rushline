@@ -50,7 +50,7 @@
     geo.rotateX(-Math.PI/2);
     return mesh(parent,geo,mat,0,y,0);
   }
-  function platform(scene,entry,rank,solo){
+  function platform(scene,rank,solo){
     const p=new T.Group(),height=[0,1.53,1.12,.82][rank],metal=metals[rank];
     p.position.set([0,0,-2.05,2.05][rank],0,rank===1?.34:0);
     p.rotation.y=[0,0,.1,-.1][rank];
@@ -89,15 +89,11 @@
     });
     const h=Math.min(.99,height-.3);
     plane(p,h*1.74,h,map,0,height*.47,.797);
-    const driver=makePilot(T,entry.pilot,entry.paint);
-    p.add(driver);driver.position.y=height;
+    const cup=makeTrophy(T,rank);
+    p.add(cup);
     shade(p,0,height,0,1.6,1);
-    driver.userData.present(0,rank);
     const tag=document.createElement('div');
-    tag.className='medallist'+(entry.i?'':' personal');
-    tag.textContent=entry.name;
-    element('ceremony').append(tag);
-    return {driver,rank,tag,anchor:new T.Vector3()};
+    return {p,height,cup,rank,tag,anchor:new T.Vector3()};
   }
   function pennant(scene,x,id){
     const side=Math.sign(x);
@@ -119,7 +115,12 @@
     });
     plane(group,.72,2.84,map,-side*.402,2.15,0);
   }
-  function podium(scene,entries,id){
+  function parkedCar(scene,entry){
+    const car=makeKart(T,entry.paint,0,entry.car,-1);
+    car.position.set(-2.11,.02,-.58);car.rotation.y=2.38;car.scale.setScalar(.63);scene.add(car);
+    return car;
+  }
+  function* podium(scene,entries,id){
     const solo=entries.length===1;
     const deck=new T.Group();scene.add(deck);
     const pool=mesh(deck,new T.CylinderGeometry(9.5,10,.5,96),satin(0x273e68),0,-.25,0);
@@ -135,13 +136,18 @@
         strip.rotation.y=-side*.58;
       }
     }
-    const winners=entries.map((entry,i)=>platform(scene,entry,i+1,solo));
+    yield;
+    const winners=[];
+    for(let rank=1;rank<=(solo?1:3);rank++){
+      winners.push(platform(scene,rank,solo));
+      yield;
+    }
     if(solo){
       const pet=makeCompanion(T,entries[0].pet);
       scene.add(pet);pet.position.set(1.47,.04,.88);pet.scale.setScalar(1.29);pet.rotation.y=-.28;
       winners[0].pet=pet;
-      const car=makeKart(T,entries[0].paint,0,entries[0].car,-1);
-      car.position.set(-2.11,.02,-.58);car.rotation.y=2.38;car.scale.setScalar(.63);scene.add(car);
+      yield;
+      winners[0].car=parkedCar(scene,entries[0]);
     }
     const pieces=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({side:T.DoubleSide}),155);
     const colors=[0xffe75a,0x48ffff,0xffffff,0xff5486,tones[id],0xffb323];
@@ -154,7 +160,7 @@
     });
     pieces.frustumCulled=false;scene.add(pieces);
     const fragment=new T.Object3D();
-    return (time,camera)=>{
+    const animate=(time,camera)=>{
       for(const {driver,rank,pet,tag,anchor} of winners){
         driver.userData.present(time,rank);
         if(pet)pet.userData.present(time%2.5);
@@ -171,6 +177,7 @@
       });
       pieces.instanceMatrix.needsUpdate=true;
     };
+    return {winners,animate};
   }
 
   class RaceShow {
@@ -181,6 +188,76 @@
     prepare(race,garage){
       this.entries=this.view.entrants(race,garage);
       this.time=0;
+      this.scene=new T.Scene();
+      this.pilots=[];
+      this.introDone=false;
+      this.loading=this.preload(race.track.id);
+    }
+    // Spread construction over the parade and countdown. Reuse each standing
+    // pilot from the parade, even though we don't know the winners yet.
+    *preload(id){
+      const scene=this.scene,renderer=this.view.renderer;
+      showroomLights(scene);
+      const map=new T.CanvasTexture(awardSky(id));
+      map.colorSpace=T.SRGBColorSpace;
+      map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+      scene.background=map;
+      yield;
+      renderer.initTexture(map);
+      yield;
+      this.stage=yield* podium(scene,this.entries,id);
+      yield;
+      this.camera.clearViewOffset();
+      this.camera.position.set(0,2,13);
+      this.camera.lookAt(0,2,0);
+      renderer.compile(scene,this.camera);
+      yield;
+      while(!this.introDone)yield;
+      for(const entry of this.entries){
+        if(this.pilots[entry.i])continue;
+        const pilot=makePilot(T,entry.pilot,entry.paint);
+        pilot.userData.present(0,0);
+        this.pilots[entry.i]=pilot;
+        scene.add(pilot);
+        yield;
+      }
+      // Use the same output format as the real ceremony. An empty scissor
+      // uploads geometry and warms the display shaders without changing a pixel.
+      const box=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest();
+      try{
+        renderer.setScissor(0,0,0,0);
+        renderer.setScissorTest(true);
+        renderer.render(scene,this.camera);
+      }finally{
+        renderer.setScissor(box);
+        renderer.setScissorTest(test);
+      }
+    }
+    warm(){
+      if(this.loading?.next().done)this.loading=null;
+    }
+    parkPilot(){
+      if(!this.group)return;
+      const pilot=this.pilots[this.index]=this.driver;
+      pilot.position.set(0,0,0);pilot.rotation.set(0,0,0);
+      this.scene.add(pilot);
+      releaseModel(this.group);
+      this.group=this.kart=this.driver=this.pet=this.shadow=null;
+    }
+    repaint(){
+      if(!this.scene||this.entries[0].paint===this.view.paint)return;
+      const entry=this.entries[0];
+      entry.paint=this.view.paint;
+      if(this.pilots[0]){
+        releaseModel(this.pilots[0]);
+        const pilot=this.pilots[0]=makePilot(T,entry.pilot,entry.paint);
+        pilot.userData.present(0,0);this.scene.add(pilot);
+      }
+      const slot=this.stage?.winners[0];
+      if(slot?.car){
+        releaseModel(slot.car);
+        slot.car=parkedCar(this.scene,entry);
+      }
     }
     open(){
       const v=this.view;
@@ -197,7 +274,7 @@
       this.intro(0);
     }
     reveal(index){
-      if(this.group)releaseModel(this.group);
+      this.parkPilot();
       const entry=this.entries[index],catalog=Collection.catalog;
       const group=this.group=new T.Group(),v=this.view;
       this.index=index;
@@ -255,30 +332,34 @@
       return false;
     }
     endIntro(){
-      if(this.group)releaseModel(this.group);
-      this.group=this.kart=this.driver=this.pet=this.shadow=null;
+      this.parkPilot();
+      this.introDone=true;
       element('parade').hidden=true;
     }
     clear(){
       this.endIntro();
       if(this.scene){
-        this.scene.background.dispose();
+        this.scene.background?.dispose();
         releaseModel(this.scene);
-        element('ceremony').querySelectorAll('.medallist').forEach(el=>el.remove());
-        this.scene=this.animate=null;
+        this.stage?.winners.forEach(slot=>slot.tag.remove());
+        this.scene=this.stage=this.loading=this.pilots=null;
       }
       element('ceremony').hidden=true;
     }
-    finish(race,coins,best,pb){
-      const track=race.track,order=race.standings();
-      this.entries[0].paint=this.view.paint;
-      const solo=order.length===1;
-      const winners=order.slice(0,3).map(b=>this.entries[b.i]);
-      const scene=this.scene=new T.Scene();
-      showroomLights(scene);
-      const map=new T.CanvasTexture(awardSky(track.id));map.colorSpace=T.SRGBColorSpace;
-      scene.background=map;
-      this.animate=podium(scene,winners,track.id);
+    finish(race,order,coins,best,pb){
+      const track=race.track,solo=order.length===1;
+      this.pilots.forEach(driver=>driver.visible=false);
+      for(const slot of this.stage.winners){
+        const {p,rank,cup,height,tag}=slot;
+        const entry=this.entries[order[rank-1].i];
+        const driver=slot.driver=this.pilots[entry.i];
+        driver.visible=true;
+        p.add(driver);driver.position.y=height;
+        driver.userData.present(0,rank,cup);
+        tag.className='medallist'+(entry.i?'':' personal');
+        tag.textContent=entry.name;
+        element('ceremony').append(tag);
+      }
       this.time=0;
       label('awardTrack',track.name);
       label('awardTrackEn',track.en);
@@ -328,7 +409,7 @@
       const width=vertical?Math.min(.98,aspect*1.18):.982;
       bg.repeat.set(width,Math.min(vertical?2.36:1.22,width*2/aspect));
       bg.offset.set((1-width)*.27+.007*Math.sin(.52*t),1-bg.repeat.y);
-      this.animate(t,cam);
+      this.stage.animate(t,cam);
       this.view.renderer.render(this.scene,cam);
     }
   }

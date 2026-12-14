@@ -782,10 +782,17 @@
       const k=floor(rnd(0,beds.length)), point=(x,j)=>[x,1.36+j*.78,8-j*3.25];
       const foot=[[-13,-depth,10],[13,-depth,10],[13,-depth,-10],[-13,-depth,-10]];
       band(foot,[point(-11,0),point(11,0),point(11,5),point(-11,5)],earth);
+      // Tile the slope edge-to-edge. Overlaying the colours on a complete
+      // grass plane makes the depth test flicker as the camera moves.
+      let edge=0;
+      function stripe(end,color){
+        quad(point(-11,edge),point(-11,end),point(11,end),point(11,edge),color);
+        edge=end;
+      }
       for(let i=0;i<5;i++){
         const color=beds[(k+i)%beds.length];
-        quad(point(-11,i),point(-11,i+1),point(11,i+1),point(11,i),0x6fb938);
-        quad(point(-11,i+.13),point(-11,i+.92),point(11,i+.92),point(11,i+.13),color);
+        stripe(i+.13,0x6fb938);
+        stripe(i+.92,color);
         for(let j=0;j<9;j++){
           const [x,y,z]=point(-10+2.48*j+rnd(-.28,.28),i+.4);
           const top=y+rnd(.7,1.3);
@@ -793,6 +800,7 @@
           tri([x-.77,top+.26,z],[x+.64,top+.38,z],[x,top-.49,z+.61],color);
         }
       }
+      stripe(5,0x6fb938);
       if(rnd()<.38) {
         for(const x of [-10,-5,0,5,10])box(x,1.43,8.27,.37,2.76,.37,white);
         for(const h of [1.34,2.26])box(0,h,8.5,21,.32,.29,white);

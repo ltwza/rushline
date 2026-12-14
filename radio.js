@@ -13,6 +13,7 @@
   ].map(([id,title,artist])=>({id,title,artist,src:'music/'+id+'.mp3'}));
   window.createRadio=function(player,settings){
     const byId=id=>document.getElementById(id);
+    const buttons=document.querySelectorAll('.musicPicker');
     const all=recordings.concat(RaceScores);
     let song=all.find(s=>s.id===settings.song)||recordings[0];
     let list;
@@ -28,9 +29,11 @@
       const active=settings.music&&settings.volume>0;
       const status=player.state;
       const title=active?song.title:'已关闭';
-      byId('songName').textContent=title;
-      byId('musicBtn').title='选曲 · '+title;
-      byId('musicBtn').classList.toggle('on',active&&status==='playing');
+      for(const button of buttons){
+        button.querySelector('.musicTitle').textContent=title;
+        button.title='选曲 · '+title;
+        button.classList.toggle('on',active&&status==='playing');
+      }
       if(!byId('songList'))return;
       byId('playingTitle').textContent=song.title;
       byId('playingArtist').textContent=song.artist;
@@ -101,7 +104,7 @@
       byId('scores').onclick=()=>populate(RaceScores);
       populate(song.create?RaceScores:recordings);
     }
-    byId('musicBtn').onclick=open;
+    for(const button of buttons)button.onclick=open;
     player.onchange=update;
     sync();player.select(song);update();
     return {sync};

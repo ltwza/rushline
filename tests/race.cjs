@@ -67,6 +67,10 @@ for(const t of tracks) {
     assert.ok(g.rank>=1 && g.rank<=6);
     const snapshot=JSON.stringify(g);
     const order=g.standings();
+    const finishField=g.finishField();
+    let budgeted;
+    for(let i=0;i<3000&&!budgeted;i++)budgeted=finishField(0);
+    assert.deepEqual(budgeted,order,'sliced finish simulation must preserve results');
     assert.equal(new Set(order.map(car=>car.i)).size,6);
     assert.equal(order[g.rank-1].i,0);
     assert.equal(order[g.rank-1].finishTime,g.time);

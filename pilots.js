@@ -539,7 +539,7 @@
       head.rotation.set(-.038+.025*sin(a+.75),.095*sin(a*.71),.034*cos(a*.63)+(id===2?-.08:0),'YXZ');
       head.userData.update(time);
     };
-    pilot.userData.present=function(time=0,rank=0){
+    pilot.userData.present=function(time=0,rank=0,prize){
       gestures.visible=true;idle.visible=false;
       if(!arms)arms=[-1,1].map(s=>makeArm(T,gestures,id,s));
       cups.forEach((cup,i)=>cup.visible=i===rank);
@@ -561,7 +561,7 @@
         }
       }else{
         if(!cups[rank]){
-          cups[rank]=trophy(T,rank);
+          cups[rank]=prize||trophy(T,rank);
           gestures.add(cups[rank]);
         }
         const cup=cups[rank],scale=cup.scale.x;
@@ -574,5 +574,5 @@
     pilot.userData.update();
     return pilot;
   }
-  Object.assign(window,{makePilot,makePilotHead});
+  Object.assign(window,{makePilot,makePilotHead,makeTrophy:trophy});
 })();

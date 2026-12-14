@@ -53,6 +53,7 @@
         </button>
         <button id="shopBack" hidden><svg><use href="#i-back"/></svg><strong id="shopTitle"></strong></button>
         <div class="hallTools">
+          <button class="glass musicPicker" id="hallMusicBtn" aria-haspopup="dialog"><svg><use href="#i-music"/></svg>选曲<span class="musicTitle"></span></button>
           <button id="balance" aria-label="金币与获取方式"><i class="coin"></i><b id="coins"></b><span>+</span></button>
           <button class="glass round" id="lobbySettings" aria-label="游戏设置"><svg><use href="#i-gear"/></svg></button>
         </div>
@@ -131,7 +132,7 @@
       <header>
         <button class="glass" id="toLobby"><svg><use href="#i-back"/></svg>返回大厅</button>
         <div class="tools">
-          <button class="glass" id="musicBtn" aria-haspopup="dialog"><svg><use href="#i-music"/></svg>选曲<span id="songName"></span></button>
+          <button class="glass musicPicker" id="musicBtn" aria-haspopup="dialog"><svg><use href="#i-music"/></svg>选曲<span class="musicTitle" id="songName"></span></button>
           <button class="glass" id="helpBtn"><svg><use href="#i-guide"/></svg><span>操作指南</span></button>
           <button class="glass round" aria-label="切换音效" title="切换音效" id="soundBtn"><svg><use href="#i-sound"/></svg></button>
           <button class="glass round" aria-label="设置" title="设置" id="settingsBtn"><svg><use href="#i-gear"/></svg></button>
