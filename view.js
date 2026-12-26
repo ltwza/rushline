@@ -170,8 +170,8 @@
       const next=track.at(p.s+14*alignment,p.branch);
       this.models.forEach((model,i)=>{
         const b=race.cars[i];
-        model.visible=!!b;
-        if(!b)return;
+        model.visible=!!b && (!i || !b.finishTime);
+        if(!model.visible)return;
         const road=track.at(b.s,b.branch);
         offset(model,road,b.lane,.036+b.lift);
         model.rotation.set(Math.atan(road.slope)*Math.cos(b.yaw-road.yaw)+b.pitch,-b.yaw,0,'YXZ');

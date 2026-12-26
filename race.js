@@ -2,6 +2,14 @@
   'use strict';
   const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // Finished cars always lead active ones. Distance breaks ties within
+  // the same physics tick, including a simultaneous finish.
+  function raceOrder(a,b) {
+    if(a.finishTime===b.finishTime)return b.s-a.s;
+    if(!a.finishTime)return 1;
+    if(!b.finishTime)return -1;
+    return a.finishTime-b.finishTime;
+  }
   const damp=(a,b,k,t)=>a+(b-a)*(1-Math.exp(-k*t));
   const lanes=[-3.6,3.6,-3.6,3.6,-3.6,3.6];
   const names=['你','小满','星野','阿澈','Vivi','柠七'];
@@ -395,7 +403,7 @@
           run.advance(1/120);
           if(++steps%24===0 && performance.now()>=deadline)return null;
         }
-        return run.cars.sort((a,b)=>a.finishTime-b.finishTime || b.s-a.s);
+        return run.cars.sort(raceOrder);
       };
     }
     standings() {
@@ -404,7 +412,7 @@
     advance(dt,keys,assist,sensitivity) {
       this.time+=dt;
       for(const b of this.cars) {
-        if(this.finished && b.finishTime)continue;
+        if(b.finishTime)continue;
         const from=b.s;
         b.boost=Math.max(0,b.boost-dt);
         b.mini=Math.max(0,b.mini-dt);
@@ -413,7 +421,7 @@
         if(!b.i) this.player(dt,keys,assist,sensitivity);
         else {
           this.rival(b,dt);
-          for(let i=0;i<b.i && !b.finishTime;i++){
+          for(let i=0;i<b.i && b.s<this.finishLine;i++){
             const c=this.cars[i];
             if(c.finishTime || b.branch!==c.branch || Math.abs(b.s-c.s)>=3.85 || Math.abs(b.lane-c.lane)>=2.22 || Math.abs(b.lift-c.lift)>=1.35)continue;
             const t=this.track;
@@ -425,13 +433,16 @@
           }
         }
         this.jump(b,from,dt);
-        if(b.s>=this.finishLine && !b.finishTime) b.finishTime=this.time;
+        if(b.s>=this.finishLine){
+          b.finishTime=this.time;
+          if(b.i)b.speed=b.lateral=b.boost=b.pad=0;
+        }
       }
     }
     step(dt,keys,assist,sensitivity=1) {
       if(this.finished) return;
       this.advance(dt,keys,assist,sensitivity);
-      this.rank=1+this.cars.filter(b=>b.s>this.p.s).length;
+      this.rank=1+this.cars.filter(b=>raceOrder(b,this.p)<0).length;
       if(this.p.s>=this.track.length*this.lap) {
         this.splits.push(this.time);
         if(this.lap===this.track.laps) {

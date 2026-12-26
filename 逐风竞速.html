@@ -1117,6 +1117,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   'use strict';
   const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // Finished cars always lead active ones. Distance breaks ties within
+  // the same physics tick, including a simultaneous finish.
+  function raceOrder(a,b) {
+    if(a.finishTime===b.finishTime)return b.s-a.s;
+    if(!a.finishTime)return 1;
+    if(!b.finishTime)return -1;
+    return a.finishTime-b.finishTime;
+  }
   const damp=(a,b,k,t)=>a+(b-a)*(1-Math.exp(-k*t));
   const lanes=[-3.6,3.6,-3.6,3.6,-3.6,3.6];
   const names=['你','小满','星野','阿澈','Vivi','柠七'];
@@ -1510,7 +1518,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           run.advance(1/120);
           if(++steps%24===0 && performance.now()>=deadline)return null;
         }
-        return run.cars.sort((a,b)=>a.finishTime-b.finishTime || b.s-a.s);
+        return run.cars.sort(raceOrder);
       };
     }
     standings() {
@@ -1519,7 +1527,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     advance(dt,keys,assist,sensitivity) {
       this.time+=dt;
       for(const b of this.cars) {
-        if(this.finished && b.finishTime)continue;
+        if(b.finishTime)continue;
         const from=b.s;
         b.boost=Math.max(0,b.boost-dt);
         b.mini=Math.max(0,b.mini-dt);
@@ -1528,7 +1536,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if(!b.i) this.player(dt,keys,assist,sensitivity);
         else {
           this.rival(b,dt);
-          for(let i=0;i<b.i && !b.finishTime;i++){
+          for(let i=0;i<b.i && b.s<this.finishLine;i++){
             const c=this.cars[i];
             if(c.finishTime || b.branch!==c.branch || Math.abs(b.s-c.s)>=3.85 || Math.abs(b.lane-c.lane)>=2.22 || Math.abs(b.lift-c.lift)>=1.35)continue;
             const t=this.track;
@@ -1540,13 +1548,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           }
         }
         this.jump(b,from,dt);
-        if(b.s>=this.finishLine && !b.finishTime) b.finishTime=this.time;
+        if(b.s>=this.finishLine){
+          b.finishTime=this.time;
+          if(b.i)b.speed=b.lateral=b.boost=b.pad=0;
+        }
       }
     }
     step(dt,keys,assist,sensitivity=1) {
       if(this.finished) return;
       this.advance(dt,keys,assist,sensitivity);
-      this.rank=1+this.cars.filter(b=>b.s>this.p.s).length;
+      this.rank=1+this.cars.filter(b=>raceOrder(b,this.p)<0).length;
       if(this.p.s>=this.track.length*this.lap) {
         this.splits.push(this.time);
         if(this.lap===this.track.laps) {
@@ -5169,8 +5180,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const next=track.at(p.s+14*alignment,p.branch);
       this.models.forEach((model,i)=>{
         const b=race.cars[i];
-        model.visible=!!b;
-        if(!b)return;
+        model.visible=!!b && (!i || !b.finishTime);
+        if(!model.visible)return;
         const road=track.at(b.s,b.branch);
         offset(model,road,b.lane,.036+b.lift);
         model.rotation.set(Math.atan(road.slope)*Math.cos(b.yaw-road.yaw)+b.pitch,-b.yaw,0,'YXZ');
@@ -7297,7 +7308,9 @@ function makeMap(canvas,t,racing){
     c.drawImage(base,0,0);
     if(!cars)return;
     for(let i=cars.length-1;i>=0;i--){
-      const v=cars[i],pos=t.at(v.s,v.branch);
+      const v=cars[i];
+      if(i && v.finishTime)continue;
+      const pos=t.at(v.s,v.branch);
       c.save();c.translate(...map(pos));
       if(long)c.scale(.76,.76);
       c.lineWidth=4;c.strokeStyle='#081e40';c.fillStyle=i?'#ff6486':'#ffeb22';
@@ -7486,8 +7499,10 @@ function coast(dt){
   }
   const damp=Math.exp(-dt*5);
   for(const car of shot.cars){
+    if(car.i && car.finishTime)continue;
     const from=car.s;
     car.s+=dt*car.speed*.82;
+    if(car.i && car.s>=race.finishLine)car.finishTime=race.time+shot.elapsed;
     race.route(car,from);
     car.speed*=Math.exp(-dt*1.15);
     car.slip*=damp;car.steer*=damp;

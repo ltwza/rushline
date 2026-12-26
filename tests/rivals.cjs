@@ -14,11 +14,17 @@ function simulate(track,challenge) {
   const bots=g.cars.slice(1);
   const initial=bots.map(b=>b.lane);
   const previous=bots.map(b=>b.yaw);
+  const finished=new Map();
   let usedPad=false,usedNitro=false;
   // A stationary player lets us measure all five opponents to the finish.
   while(bots.some(b=>!b.finishTime) && g.time<track.mainLength*track.laps/35+12){
     g.step(dt,{},true);
     for(const [i,b] of bots.entries()){
+      if(b.finishTime && !finished.has(b.i)){
+        assert.ok(b.s>=g.finishLine && b.s<g.finishLine+1);
+        assert.equal(b.speed,0);
+        finished.set(b.i,{...b,padUsed:b.padUsed.slice()});
+      }
       assert.ok(Number.isFinite(b.yaw+b.s+b.lane));
       assert.ok(Math.abs(b.lane)<track.width/2 && b.speed<=88);
       if(b.s<=30){
@@ -32,6 +38,21 @@ function simulate(track,challenge) {
     }
   }
   assert.ok(usedPad && usedNitro && bots.every(b=>b.finishTime>0));
+  // Wait longer than another lap, then cross with a bigger overshoot
+  // than the first arrivals. No rival should move or lose its position.
+  for(let j=0;j<track.mainLength/35/dt;j++)g.step(dt,{},true);
+  assert.ok(!g.finished && g.rank===6 && g.lap===1);
+  for(const b of bots)assert.deepEqual(b,finished.get(b.i));
+  g.lap=track.laps;
+  g.p.s=g.finishLine-.001;
+  g.p.speed=88;
+  g.p.velocity=track.at(g.p.s).yaw;
+  g.step(dt,{gas:true},true);
+  assert.ok(g.finished);
+  assert.equal(g.rank,6);
+  const order=g.standings();
+  assert.equal(order[5].i,0);
+  for(const b of order.slice(0,5))assert.deepEqual(b,finished.get(b.i));
   return Math.min(...bots.map(b=>b.finishTime));
 }
 

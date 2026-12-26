@@ -87,7 +87,9 @@ function makeMap(canvas,t,racing){
     c.drawImage(base,0,0);
     if(!cars)return;
     for(let i=cars.length-1;i>=0;i--){
-      const v=cars[i],pos=t.at(v.s,v.branch);
+      const v=cars[i];
+      if(i && v.finishTime)continue;
+      const pos=t.at(v.s,v.branch);
       c.save();c.translate(...map(pos));
       if(long)c.scale(.76,.76);
       c.lineWidth=4;c.strokeStyle='#081e40';c.fillStyle=i?'#ff6486':'#ffeb22';
@@ -276,8 +278,10 @@ function coast(dt){
   }
   const damp=Math.exp(-dt*5);
   for(const car of shot.cars){
+    if(car.i && car.finishTime)continue;
     const from=car.s;
     car.s+=dt*car.speed*.82;
+    if(car.i && car.s>=race.finishLine)car.finishTime=race.time+shot.elapsed;
     race.route(car,from);
     car.speed*=Math.exp(-dt*1.15);
     car.slip*=damp;car.steer*=damp;
