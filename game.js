@@ -297,6 +297,7 @@ $('again').onclick=()=>start(true);
 $('chooseTrack').onclick=()=>{tap();show.clear();menu();};
 function help(){
   tap();
+  const turnHelp='<p><b>掉头</b>　减速到 40 km/h 以下，松开刹车，按住油门和左或右方向。车头转过半圈后松开方向。复位可直接回到正向。</p>';
   const forkHelp='<p><b>岔路选线</b>　长途赛道有分岔。按路牌靠左或靠右，顶部高亮表示当前选择。主路有集气晶体，近道更窄，加速道要连踩四块加速带。</p>';
   if(touchScreen.matches){
     panel('help','触屏驾驶',
@@ -304,7 +305,7 @@ function help(){
       '<p><b>漂移过弯</b>　车速超过 47 km/h 后，左手按住转向，右手松开油门改按漂移。松开漂移或反打方向就能回正。</p>'+
       '<p><b>双喷</b>　漂移半秒，看到“双喷就绪”后回正，连点两次小喷。有氮气时可以先点氮气再双喷。</p>'+
       '<p><b>加速</b>　漂移和拾取青色晶体都能集气。蓝色加速带能提速。冲上橙色跳台时，腾空和落地各点一次小喷。</p>'+
-      forkHelp+'<p><b>复位</b>　点复位回到路中间。按住刹车可倒车。点右上角暂停可以重来或返回选关。</p>');
+      turnHelp+forkHelp+'<p><b>复位</b>　点复位回到路中间。按住刹车可倒车。点右上角暂停可以重来或返回选关。</p>');
     return;
   }
   panel('help','操作指南',
@@ -313,7 +314,7 @@ function help(){
     row('漂移','Shift + 方向')+
     row('小喷','轻点 W 或重新按 ↑')+
     row('释放氮气','Ctrl、C 或 空格')+
-    row('复位 / 暂停','R / Esc')+
+    row('复位 / 暂停','R / Esc')+turnHelp+
     '<p><b>起步</b>　GO 出现前后 0.2 秒内按下油门，获得起步加速。</p>'+
     '<p><b>漂移双喷</b>　车速超过 47 km/h 后，按住方向和 Shift 入弯。松开 Shift 或反打回正。漂移满半秒，保持 ↑ 并连点两次 W 可双喷。触屏请点小喷键。</p>'+
     '<p><b>空喷与落地喷</b>　冲过橙色跳台，腾空和落地时各轻点一次 W。蓝色加速带可直接加速。</p>'+
@@ -452,7 +453,11 @@ function updateHUD(dt){
   document.querySelectorAll('.slots span').forEach((el,i)=>el.classList.toggle('active',race.nitro>i));
   $('hints').hidden=race.time>6;
   toast-=dt;
-  if(toast<=0)$('notice').textContent='';
+  if(toast<=0){
+    const reverse=Math.cos(p.velocity-track.at(p.s,p.branch).yaw)<-.4;
+    const message=reverse?(touchScreen.matches?'逆向行驶 · 点复位回正':'逆向行驶 · R 复位'):'';
+    if($('notice').textContent!==message)$('notice').textContent=message;
+  }
   const skill=race.airSpray?'空喷':race.landing>0?'落地喷':race.sprays?(race.sprays===2?'双喷':'小喷'):'';
   $('spray').textContent=skill?skill+'  '+(touchScreen.matches?'点击小喷':'[ W ]'):p.drift?(race.driftTime>=.5?'双喷就绪':'漂移集气'):'';
   window.updateForkHint(track,p);

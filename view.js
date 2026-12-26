@@ -165,7 +165,9 @@
     }
     race(dt,race,far,countdown=0) {
       const track=this.track,p=race.p,cam=this.camera;
-      const r=track.at(p.s,p.branch), next=track.at(p.s+14,p.branch);
+      const r=track.at(p.s,p.branch);
+      const alignment=Math.cos(p.velocity-r.yaw);
+      const next=track.at(p.s+14*alignment,p.branch);
       this.models.forEach((model,i)=>{
         const b=race.cars[i];
         model.visible=!!b;
@@ -181,7 +183,11 @@
         model.userData.pilotHead?.userData.update?.(this.time);
       });
       this.trails.update(dt,p,this.models[0]);
-      const a=r.yaw+.49*wrap(p.velocity-r.yaw)+.13*wrap(next.yaw-r.yaw)+.10*p.slip;
+      // Follow the car through a U-turn. Blend road guidance to zero when
+      // crossing the road sideways so the camera never flips at 90 degrees.
+      const axis=r.yaw+(alignment<0?Math.PI:0);
+      const guide=Math.min(1,Math.abs(alignment)*1.5);
+      const a=p.velocity+guide*(.51*wrap(axis-p.velocity)+.13*wrap(next.yaw-r.yaw))+.10*p.slip;
       if(this.chaseYaw===null)this.chaseYaw=a;
       this.chaseYaw+=wrap(a-this.chaseYaw)*(1-Math.exp(-dt*10.7));
       const v=Math.min(1,Math.abs(p.speed)/64),boost=burst(p);
@@ -190,8 +196,9 @@
       const center=this.models[0].position;
       const dir=this.chaseYaw;
       this.shake=Math.max(0,this.shake-2.8*dt);
-      cam.position.set(center.x-Math.sin(dir)*back,center.y+h-r.slope*back-.48*p.lift+Math.sin(this.time*77)*this.shake*.13,center.z+Math.cos(dir)*back);
-      const pitch=-(far?.247:.197)+Math.atan(lerp(r.slope,next.slope,.38));
+      const grade=Math.cos(dir-r.yaw);
+      cam.position.set(center.x-Math.sin(dir)*back,center.y+h-r.slope*grade*back-.48*p.lift+Math.sin(this.time*77)*this.shake*.13,center.z+Math.cos(dir)*back);
+      const pitch=-(far?.247:.197)+Math.atan(lerp(r.slope,next.slope,.38)*grade);
       cam.rotation.set(pitch,-dir,p.steer*.018+p.slip*.047,'YXZ');
       // Drop from a wide shot of the grid to the normal chase camera
       // before the last countdown beat. Clock and throttle remain untouched.

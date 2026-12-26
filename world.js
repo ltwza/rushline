@@ -328,7 +328,7 @@
       dome.position.copy(camera.position);
       if(typeof scenery==='function') scenery(time);
       cells.forEach((gem,i)=>{
-        gem.visible=!!race && race.cellUsed[i]!==Math.floor(race.p.s/L);
+        gem.visible=!!race && race.cellUsed[i]<Math.floor(race.p.s/L);
         if(!gem.visible)return;
         gem.rotation.y=-gem.userData.r.yaw+.36*Math.cos(time*2);
         gem.children[0].rotation.y=time*2.4;

@@ -27,28 +27,36 @@
   const hint=document.getElementById('forkHint');
   const [left,right]=hint.querySelectorAll('.forkOption');
   const distance=hint.querySelector('strong'),phase=hint.querySelector('small');
-  let lastFork;
+  let lastFork,lastReverse;
   window.updateForkHint=function(track,p){
-    const s=p.s%track.length;
-    const fork=track.forks.find(f=>s>=f.start-185&&s<f.end);
+    const s=((p.s%track.length)+track.length)%track.length;
+    const reverse=Math.cos(p.velocity-track.at(s,p.branch).yaw)<0;
+    const fork=track.forks.find(f=>reverse?s>=f.start&&s<f.end+185:s>=f.start-185&&s<f.end);
     if(!fork){
       if(!hint.hidden)hint.hidden=true;
       return;
     }
-    if(lastFork!==fork){
+    if(lastFork!==fork||lastReverse!==reverse){
       const alt=fork.type==='boost'?'加速道':'近道';
-      left.querySelector('b').textContent=fork.side<0?alt:'主路';
-      right.querySelector('b').textContent=fork.side>0?alt:'主路';
+      const onLeft=reverse?fork.side>0:fork.side<0;
+      left.querySelector('b').textContent=onLeft?alt:'主路';
+      right.querySelector('b').textContent=onLeft?'主路':alt;
       lastFork=fork;
+      lastReverse=reverse;
     }
     // Once inside, the lane is relative to the chosen road's own centre.
-    const inside=s>=fork.start;
+    const inside=s>=fork.start&&s<fork.end;
     const alternate=inside?p.branch===fork.side:p.lane*fork.side>1e-6;
-    const goLeft=alternate?fork.side<0:fork.side>0;
+    const goLeft=reverse!==(alternate?fork.side<0:fork.side>0);
     left.classList.toggle('chosen',goLeft);
     right.classList.toggle('chosen',!goLeft);
     hint.classList.toggle('merging',inside);
-    const meters=Math.ceil(inside?fork.at(s,p.branch).remaining:fork.start-s);
+    let remaining=reverse?s-fork.end:fork.start-s;
+    if(inside){
+      remaining=fork.at(s,p.branch).remaining;
+      if(reverse)remaining=(alternate?fork.alt:fork.main)-remaining;
+    }
+    const meters=Math.ceil(remaining);
     const label=inside?'米后合流':'米后分岔';
     if(distance.textContent!==String(meters))distance.textContent=meters;
     if(phase.textContent!==label)phase.textContent=label;

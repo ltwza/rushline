@@ -77,7 +77,7 @@
       if(this.resetWait>0) return;
       this.resetWait=1.2;
       const p=this.p;
-      p.lane=0;
+      p.lane=0;p.tight=false;
       p.velocity=p.yaw=this.track.at(p.s,p.branch).yaw;
       p.speed=clamp(p.speed*.58,0,22);
       p.slip=p.steer=p.drift=p.boost=p.mini=p.pad=this.sprays=this.driftTime=this.buffer=0;
@@ -128,7 +128,7 @@
       this.driftTime=0;
     }
     jump(b,from,dt) {
-      const loop=this.track.length, s=(b.s+loop)%loop;
+      const loop=this.track.length, s=((b.s%loop)+loop)%loop;
       const edge=this.track.jumps.find(x=>s>=x-10 && s<x);
       if(b.flying){
         b.vertical-=25*dt;
@@ -141,7 +141,7 @@
         }
       } else if(edge!=null){
         b.lift=(s-edge+10)*.088;
-        b.pitch=.088;
+        b.pitch=.088*Math.cos(b.yaw-this.track.at(b.s,b.branch).yaw);
       } else if(b.s>from && this.track.jumps.some(x=>s>=x && s-(b.s-from)<x)){
         b.flying=true;
         b.lift=.88;
@@ -183,7 +183,11 @@
       this.sprayWindow-=dt;
       if(this.sprayWindow<=0) this.sprays=0;
       if(!k.drift) this.readyShift=true;
-      if(!p.drift && !p.flying && k.drift && dir && this.readyShift && p.speed>13) {
+      // At low speed full steering lock gives a compact turning circle.
+      // Keep ordinary racing and drift steering at speed.
+      p.tight=!!(dir && !p.flying && !p.drift && !p.boost && !p.pad &&
+        p.speed>=0 && p.speed<=15 && (p.tight || (dir*p.steer>.65 && (!k.drift||p.speed<=13))));
+      if(!p.tight && !p.drift && !p.flying && k.drift && dir && this.readyShift && p.speed>13) {
         this.readyShift=false;
         p.drift=dir;
         this.driftTime=0;
@@ -210,12 +214,14 @@
       maxSpeed=Math.min(maxSpeed,88);
       const powered=active||mini||pad;
       if(p.drift) maxSpeed-=(dir?12:8)/this.tune.grip;
+      if(p.tight)maxSpeed=8.5;
       if(k.brake) p.speed=Math.max(-12,p.speed-(p.speed>0?46:12)*dt);
       else if(k.gas || powered) {
         if(p.speed<maxSpeed) {
           const a=(powered?39:21)-Math.min(12,Math.max(0,p.speed)*.21);
-          p.speed=Math.min(maxSpeed,p.speed+dt*(a*this.tune.accel-r.slope*24));
-        } else p.speed=damp(p.speed,maxSpeed,p.drift?2.8:2.1,dt);
+          const slope=r.slope*(Math.cos(p.velocity-r.yaw)<0?-1:1);
+          p.speed=Math.min(maxSpeed,p.speed+dt*(a*this.tune.accel-slope*24));
+        } else p.speed=damp(p.speed,maxSpeed,p.tight?8:p.drift?2.8:2.1,dt);
       } else {
         const drag=(p.drift?11:9)*dt;
         p.speed=Math.sign(p.speed)*Math.max(0,Math.abs(p.speed)-drag);
@@ -225,12 +231,14 @@
       const tighten=clamp(this.driftTime/.72,0,1);
       const rate=p.drift ? p.drift*(dir?1.19+1.21*tighten:.73+.27*tighten) :
           p.steer*(1.66-.008*Math.min(Math.abs(p.speed),59))*Math.sign(p.speed)*(p.flying?.63:1);
-      const diff=wrap(r.yaw-p.velocity);
-      const correction=assist && !p.drift && p.speed>4
+      const axis=r.yaw+(Math.cos(p.velocity-r.yaw)<0?Math.PI:0);
+      const diff=wrap(axis-p.velocity);
+      const correction=assist && !p.drift && !p.tight && p.speed>4
         ? clamp(diff*(dir?.65:2.65),-.48,.48) : 0;
-      p.velocity+=dt*(rate*grip*sensitivity*this.tune.turn+correction);
+      const turn=p.tight?p.steer*Math.min(3.15,p.speed/3):rate*grip;
+      p.velocity+=dt*(turn*sensitivity*this.tune.turn+correction);
       if(counter)p.velocity-=p.slip*.16;
-      p.velocity=r.yaw+clamp(wrap(p.velocity-r.yaw),-1.32,1.32);
+      p.velocity=r.yaw+wrap(p.velocity-r.yaw);
       p.slip=damp(p.slip,p.drift*(dir?.65:.4)/this.tune.grip,counter?24:p.drift?8.5:10.5*this.tune.grip,dt);
       p.yaw=p.velocity+p.slip+.038*p.steer*grip;
 
@@ -238,7 +246,7 @@
       const start=p.s;
       const yawDiff=p.velocity-r.yaw;
       const ds=Math.cos(yawDiff)*p.speed*dt/(r.metric||1)/Math.max(.58,1-p.lane*t.curve(p.s,2,p.branch));
-      p.s=Math.max(-44,p.s+ds);
+      p.s+=ds;
       p.lane+=Math.sin(yawDiff)*p.speed*dt;
       this.route(p,start);
       const fork=t.forks?.length&&t.forkAt(p.s);
@@ -249,14 +257,15 @@
       // a centre-line entry as a head-on impact with a guardrail.
       const side=fork&&(p.branch||-fork.side);
       if(fork && p.lane*side<0){
-        const d=p.s%t.length;
-        const into=p.speed<0?fork.end-d:d-fork.start;
+        const d=((p.s%t.length)+t.length)%t.length;
+        const into=ds<0?fork.end-d:d-fork.start;
         if(into<46){
           edge=half-1.22*clamp(into/16,0,1);
           if(Math.abs(p.lane)>edge){
             p.lane=-side*edge;
-            if(side*wrap(p.velocity-road.yaw)*p.speed<0){
-              p.velocity=road.yaw+side*.09*Math.sign(p.speed);
+            if(!p.tight && side*Math.sin(p.velocity-road.yaw)*p.speed<0){
+              const facing=Math.cos(p.velocity-road.yaw)<0?-1:1;
+              p.velocity=road.yaw+(facing<0?Math.PI:0)+side*.09*Math.sign(p.speed)*facing;
             }
           }
         }
@@ -269,15 +278,18 @@
           if(Math.abs(p.speed)>7) this.emit('hit',impact>.35?'擦碰护栏':'');
           p.hit=.48;
         }
-        p.velocity=r.yaw-side*.12*Math.sign(p.speed);
-        p.steer*=.22;
+        if(!p.tight){
+          const facing=Math.cos(yawDiff)<0?-1:1;
+          p.velocity=r.yaw+(facing<0?Math.PI:0)-side*.12*Math.sign(p.speed)*facing;
+          p.steer*=.22;
+        }
         this.endDrift(true);
       }
-      if(p.s>start) {
+      if(p.s>start && p.s>=0) {
         const lap=Math.floor(p.s/t.length);
         this.checkPads(p);
         t.cells.forEach((s,i)=>{
-          if((t.cellRoutes?.[i]||0)!==p.branch || this.cellUsed[i]===lap || Math.abs(p.s-lap*t.length-s)>1.9) return;
+          if((t.cellRoutes?.[i]||0)!==p.branch || this.cellUsed[i]>=lap || Math.abs(p.s-lap*t.length-s)>1.9) return;
           if(Math.abs(p.lane-cellLane(i))<2.45) {
             this.cellUsed[i]=lap;
             this.emit('pickup','拾取能量');
@@ -290,7 +302,7 @@
       if(b.flying || b.s<0 || Math.abs(b.lane)>=5.5)return;
       const t=this.track, lap=Math.floor(b.s/t.length);
       t.pads.forEach((s,i)=>{
-        if((t.padRoutes?.[i]||0)===b.branch && b.padUsed[i]!==lap && Math.abs(b.s-lap*t.length-s)<4){
+        if((t.padRoutes?.[i]||0)===b.branch && b.padUsed[i]<lap && Math.abs(b.s-lap*t.length-s)<4){
           b.padUsed[i]=lap;
           b.pad=b.branch?1.35:1.05;
           if(!b.i)this.emit('spark','加速带');
